@@ -5,14 +5,14 @@
     "@amery74"
   ],
   "config_flow": true,
+  "dependencies": [
+    "http",
+    "lovelace"
+  ],
   "documentation": "https://github.com/amery74/ha-poolpilot",
   "integration_type": "hub",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/amery74/ha-poolpilot/issues",
   "requirements": [],
-  "version": "1.5.0",
-  "dependencies": [
-    "http",
-    "lovelace"
-  ]
+  "version": "1.5.0"
 }
