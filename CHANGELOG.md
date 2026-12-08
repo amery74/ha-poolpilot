@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.0] - 2026-12-08
+
+### Added
+- Pool Pilot Dashboard is now bundled directly with the integration under `custom_components/pool_pilot/www/`.
+- Automatic static serving of the bundled dashboard card from `/pool_pilot/frontend/`.
+- Automatic Lovelace resource registration in storage mode with a versioned URL for cache busting.
+
+### Changed
+- Pool Pilot is now a single HACS installation for both the backend integration and its dedicated dashboard card.
+- The standalone `pool-pilot-dashboard` HACS catalog submission is no longer required.
+- The integration manifest now declares the Home Assistant `http` and `lovelace` dependencies needed by the bundled frontend.
+- Documentation now explains the integrated Dashboard flow and migration from the old standalone repository.
+
+### Fixed
+- Corrected the runtime `VERSION` constant from `1.4.1-beta` to `1.5.0`, so the device software version matches the release.
+- Preserved compatibility with existing dashboards using `custom:pool-pilot-dashboard-card`.
+
 ## [1.4.1] - 2026-08-30
 
 ### Stable release

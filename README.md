@@ -106,15 +106,34 @@ Pool Pilot peut envoyer des alertes eau, recommandations produits, suivis de fil
 
 Les préférences sont sauvegardées côté intégration et restent conservées après redémarrage.
 
-## Carte Lovelace recommandée
+## Dashboard Pool Pilot intégré
 
-Pour une interface complète, installez aussi la carte :
+À partir de **v1.5.0**, la carte **Pool Pilot Dashboard** est directement incluse dans l'intégration. Il n'y a plus de second dépôt HACS à installer.
 
-```text
-https://github.com/amery74/pool-pilot-dashboard
+Après l'installation ou la mise à jour de Pool Pilot et le redémarrage de Home Assistant, la ressource Lovelace est enregistrée automatiquement en mode de ressources **storage**.
+
+Ajoutez ensuite une carte à votre tableau de bord avec :
+
+```yaml
+type: custom:pool-pilot-dashboard-card
+pool_name: Piscine
 ```
 
-Type HACS : **Tableau de bord / Plugin**.
+La carte conserve l'auto-détection des entités Pool Pilot via les attributs `pool_pilot_key` et `pool_pilot_instance`. Les associations manuelles restent prioritaires.
+
+### Utilisateurs de l'ancien dépôt Dashboard
+
+Si `pool-pilot-dashboard` était déjà installé séparément dans HACS, vous pouvez le désinstaller après être passé à Pool Pilot **v1.5.0**. La carte intégrée utilise le même type `custom:pool-pilot-dashboard-card`, vos tableaux de bord existants restent donc compatibles.
+
+### Mode Lovelace YAML
+
+Si les ressources Lovelace sont gérées en YAML, ajoutez manuellement la ressource suivante :
+
+```yaml
+resources:
+  - url: /pool_pilot/frontend/pool-pilot-dashboard-card.js?v=1.5.0
+    type: module
+```
 
 ## Dépannage
 
@@ -128,9 +147,9 @@ Les warnings Home Assistant indiquant qu’une intégration personnalisée n’e
 
 ## Versions recommandées
 
-- Pool Pilot : **v1.2.3** ou plus récent.
-- Pool Pilot Dashboard : **v1.2.3** ou plus récent.
-- Home Assistant : version récente avec HACS.
+- Pool Pilot : **v1.5.0** ou plus récent pour le Dashboard intégré.
+- Pool Pilot Dashboard : inclus dans Pool Pilot à partir de v1.5.0.
+- Home Assistant : **2026.3.0** ou plus récent.
 
 ## Licence
 

@@ -8,6 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.const import Platform
 from .const import DOMAIN
+from .frontend import async_setup_frontend
 from .coordinator import PoolPilotCoordinator
 from .recommendation_engine import install_recommendation_engine_v2
 from .disinfection_engine import install_disinfection_engine_v2
@@ -96,6 +97,8 @@ UPDATE_STRIP_TEST_SCHEMA = vol.Schema({
 })
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    await async_setup_frontend(hass)
+
     async def _coordinator() -> PoolPilotCoordinator:
         entries = hass.config_entries.async_entries(DOMAIN)
         if not entries:
