@@ -108,7 +108,7 @@ Les préférences sont sauvegardées côté intégration et restent conservées 
 
 ## Dashboard Pool Pilot intégré
 
-À partir de **v1.5.0**, la carte **Pool Pilot Dashboard** est directement incluse dans l'intégration. Il n'y a plus de second dépôt HACS à installer.
+À partir de **v1.5.1**, la carte **Pool Pilot Dashboard** est directement incluse dans l'intégration. Il n'y a plus de second dépôt HACS à installer.
 
 Après l'installation ou la mise à jour de Pool Pilot et le redémarrage de Home Assistant, la ressource Lovelace est enregistrée automatiquement en mode de ressources **storage**.
 
@@ -123,7 +123,7 @@ La carte conserve l'auto-détection des entités Pool Pilot via les attributs `p
 
 ### Utilisateurs de l'ancien dépôt Dashboard
 
-Si `pool-pilot-dashboard` était déjà installé séparément dans HACS, vous pouvez le désinstaller après être passé à Pool Pilot **v1.5.0**. La carte intégrée utilise le même type `custom:pool-pilot-dashboard-card`, vos tableaux de bord existants restent donc compatibles.
+Si `pool-pilot-dashboard` était déjà installé séparément dans HACS, vous pouvez le désinstaller après être passé à Pool Pilot **v1.5.1**. La carte intégrée utilise le même type `custom:pool-pilot-dashboard-card`, vos tableaux de bord existants restent donc compatibles.
 
 ### Mode Lovelace YAML
 
@@ -131,7 +131,7 @@ Si les ressources Lovelace sont gérées en YAML, ajoutez manuellement la ressou
 
 ```yaml
 resources:
-  - url: /pool_pilot/frontend/pool-pilot-dashboard-card.js?v=1.5.0
+  - url: /pool_pilot/frontend/pool-pilot-dashboard-card.js?v=1.5.1
     type: module
 ```
 
@@ -147,8 +147,8 @@ Les warnings Home Assistant indiquant qu’une intégration personnalisée n’e
 
 ## Versions recommandées
 
-- Pool Pilot : **v1.5.0** ou plus récent pour le Dashboard intégré.
-- Pool Pilot Dashboard : inclus dans Pool Pilot à partir de v1.5.0.
+- Pool Pilot : **v1.5.1** ou plus récent pour le Dashboard intégré.
+- Pool Pilot Dashboard : inclus dans Pool Pilot à partir de v1.5.1.
 - Home Assistant : **2026.3.0** ou plus récent.
 
 ## Licence

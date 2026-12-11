@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.1] - 2026-12-11
+
+### Security
+- Escapes user-writable maintenance journal content before inserting it into Dashboard HTML.
+- Escapes product names, brands, states, units and product identifiers rendered by the Dashboard.
+- Uses trusted mapped journal colors and icons instead of accepting arbitrary values from journal entries.
+- Prevents stored cross-site scripting through journal and product data rendered by `innerHTML`.
+
+### Validation
+- Includes the security changes requested during the HACS review of `hacs/default#9519`.
+
 ## [1.5.0] - 2026-12-08
 
 ### Added

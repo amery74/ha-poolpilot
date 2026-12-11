@@ -687,6 +687,19 @@ class PoolPilotDashboardCard extends HTMLElement {
   _controlDevice(label, icon, entity, sub) {
     return `<div class="control-device"><ha-icon icon="${icon}"></ha-icon><div><strong>${label}</strong><span>${sub || "Commande"}</span></div><div class="control-buttons"><button class="round ${this._isOn(entity) ? "on" : ""}" data-action="toggle" data-entity="${entity || ""}"><ha-icon icon="mdi:power"></ha-icon></button></div></div>`;
   }
+  _esc(value) {
+    return String(value ?? "").replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char],
+    );
+  }
   _productCategoryLabel(cat) {
     const labels = {
       ph_minus: "pH-",
@@ -765,8 +778,9 @@ class PoolPilotDashboardCard extends HTMLElement {
       pct =
         Number.isFinite(stock) && Number.isFinite(max) && max > 0
           ? Math.max(0, Math.min(100, (stock / max) * 100))
-          : 60;
-    return `<div class="product-card"><button class="delete" data-product-delete="${s.attributes.product_id || name}"><ha-icon icon="mdi:close"></ha-icon></button><span class="tag">${cat}</span><strong>${name}</strong><em>${brand}</em><div class="stock"><i style="width:${pct}%"></i></div><div class="stock-label">${s.state}${unit ? " " + unit : ""}</div><button class="edit" data-product-edit="${s.attributes.product_id || name}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>`;
+          : 60,
+      productId = s.attributes.product_id || name;
+    return `<div class="product-card"><button class="delete" data-product-delete="${this._esc(productId)}"><ha-icon icon="mdi:close"></ha-icon></button><span class="tag">${this._esc(cat)}</span><strong>${this._esc(name)}</strong><em>${this._esc(brand)}</em><div class="stock"><i style="width:${pct}%"></i></div><div class="stock-label">${this._esc(s.state)}${unit ? " " + this._esc(unit) : ""}</div><button class="edit" data-product-edit="${this._esc(productId)}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>`;
   }
   _field(name, d = "") {
     const p = this._editingProduct || {},
@@ -1262,17 +1276,18 @@ class PoolPilotDashboardCard extends HTMLElement {
   _journalDetailPanel() {
     const e = this._journalById(this._selectedJournalId) || {};
     const cat = e.category || "note",
-      color = e.color || this._journalColor(cat),
-      icon = e.icon || this._journalIcon(cat),
+      color = this._journalColor(cat),
+      icon = this._journalIcon(cat),
       date = e.datetime || this._formatDateTime(e.date) || "",
       title = e.title || e.category_label || "Note",
-      desc = e.description || "";
-    return `<div class="modal-backdrop journal-detail-backdrop" data-close="journal"><div class="journal-detail-sheet" style="--journal-detail-color:${color}"><div class="journal-detail-top"><span>${date}</span></div><div class="journal-detail-head"><ha-icon icon="${icon}"></ha-icon><strong>${title}</strong></div><div class="journal-detail-body"><p>${desc || "Aucun commentaire."}</p>${e.quantity ? `<p><b>Quantité :</b> ${e.quantity}${e.unit ? " " + e.unit : ""}</p>` : ""}${e.percent ? `<p><b>Taux :</b> ${e.percent}%</p>` : ""}<hr><button data-edit-journal="${e.id || ""}">Modifier</button><button class="danger" data-delete-journal="${e.id || ""}">Supprimer</button></div></div></div>`;
+      desc = e.description || "",
+      id = e.id || "";
+    return `<div class="modal-backdrop journal-detail-backdrop" data-close="journal"><div class="journal-detail-sheet" style="--journal-detail-color:${this._esc(color)}"><div class="journal-detail-top"><span>${this._esc(date)}</span></div><div class="journal-detail-head"><ha-icon icon="${this._esc(icon)}"></ha-icon><strong>${this._esc(title)}</strong></div><div class="journal-detail-body"><p>${this._esc(desc || "Aucun commentaire.")}</p>${e.quantity ? `<p><b>Quantité :</b> ${this._esc(e.quantity)}${e.unit ? " " + this._esc(e.unit) : ""}</p>` : ""}${e.percent ? `<p><b>Taux :</b> ${this._esc(e.percent)}%</p>` : ""}<hr><button data-edit-journal="${this._esc(id)}">Modifier</button><button class="danger" data-delete-journal="${this._esc(id)}">Supprimer</button></div></div></div>`;
   }
   _journalEditPanel() {
     const e = this._journalById(this._selectedJournalId) || {};
     const cat = this._pendingJournalCat || e.category || "note";
-    return `<div class="full-sheet journal-form-sheet"><div class="journal-form-top"><button data-panel="journalDetail"><span>Annuler</span></button><button data-update-journal="${e.id || ""}"><strong>Enregistrer</strong></button></div><h2>Modifier item</h2><button class="journal-select-cat" data-panel="journalCats">${this._journalCategoryLabel(cat)}</button><label>Titre</label><input name="journal_title" value="${e.title || ""}"><label>Commentaire</label><textarea name="journal_comment">${e.description || ""}</textarea><div class="journal-date-pill"><span>Date</span><strong>${e.datetime || this._formatDateTime(e.date) || ""}</strong></div></div>`;
+    return `<div class="full-sheet journal-form-sheet"><div class="journal-form-top"><button data-panel="journalDetail"><span>Annuler</span></button><button data-update-journal="${this._esc(e.id || "")}"><strong>Enregistrer</strong></button></div><h2>Modifier item</h2><button class="journal-select-cat" data-panel="journalCats">${this._esc(this._journalCategoryLabel(cat))}</button><label>Titre</label><input name="journal_title" value="${this._esc(e.title || "")}"><label>Commentaire</label><textarea name="journal_comment">${this._esc(e.description || "")}</textarea><div class="journal-date-pill"><span>Date</span><strong>${this._esc(e.datetime || this._formatDateTime(e.date) || "")}</strong></div></div>`;
   }
   _journalPanel() {
     const entries = this._journalEntries();
@@ -1282,11 +1297,11 @@ class PoolPilotDashboardCard extends HTMLElement {
           .map((e, i) => {
             const side = i % 2 ? "right" : "left",
               cat = e.category || "note",
-              color = e.color || this._journalColor(cat),
-              icon = e.icon || this._journalIcon(cat),
+              color = this._journalColor(cat),
+              icon = this._journalIcon(cat),
               title = e.title || e.category_label || "Note",
               date = e.datetime || this._formatDateTime(e.date) || "";
-            return `<button class="journal-item ${side}" data-journal-open="${e.id || ""}"><div class="journal-card"><span class="journal-icon" style="background:${color}"><ha-icon icon="${icon}"></ha-icon></span><strong>${title}</strong></div><div class="journal-date">${date}</div><span class="journal-dot"></span></button>`;
+            return `<button class="journal-item ${side}" data-journal-open="${this._esc(e.id || "")}"><div class="journal-card"><span class="journal-icon" style="background:${this._esc(color)}"><ha-icon icon="${this._esc(icon)}"></ha-icon></span><strong>${this._esc(title)}</strong></div><div class="journal-date">${this._esc(date)}</div><span class="journal-dot"></span></button>`;
           })
           .join("")
       : `<div class="journal-empty">Aucune entrée pour l'instant.</div>`;
