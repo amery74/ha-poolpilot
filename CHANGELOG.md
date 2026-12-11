@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.2] - 2026-12-11
+
+### Security
+- Escapes every product edit form value read from product attributes before inserting it into HTML attributes.
+- Escapes the hidden product identifier used by the product editor.
+- Escapes the configured Pool Pilot card title before rendering it.
+- Completes the XSS hardening requested during the HACS review.
+
+### Documentation
+- HACS installation now leads with finding Pool Pilot directly in the HACS catalog.
+- Custom repository installation is documented as a fallback for pre-catalog or testing use.
+
 ## [1.5.1] - 2026-12-11
 
 ### Security
