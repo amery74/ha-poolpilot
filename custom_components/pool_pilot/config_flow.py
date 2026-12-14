@@ -229,11 +229,23 @@ class PoolPilotOptionsFlow(OptionsFlow):
             )
             if requested_filtering_mode == "auto_intelligent":
                 requested_filtering_mode = "auto"
+
+            pump_control_removed = (
+                CONF_PUMP_SWITCH not in user_input
+                and self._current(CONF_PUMP_SWITCH, None) not in (None, "")
+            )
+            if pump_control_removed:
+                requested_filtering_mode = "off"
+                user_input[CONF_FILTERING_MODE] = "off"
+                new_options[CONF_FILTERING_MODE] = "off"
+
             coordinator = getattr(self._entry, "runtime_data", None)
             if coordinator is not None:
                 await coordinator.async_set_auto_schedule_enabled(
                     requested_filtering_mode == "auto"
                 )
+                if pump_control_removed:
+                    await coordinator.async_stop_auto_filter(turn_off=True)
 
             for key, value in user_input.items():
                 if key in data_keys:

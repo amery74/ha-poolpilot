@@ -1252,7 +1252,12 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         )
         if before != after:
             await self._async_persist_state()
-        self.async_set_updated_data(self._calculate())
+        data = self._calculate()
+        self.async_set_updated_data(data)
+        try:
+            await self._handle_notifications(data)
+        except Exception:
+            _LOGGER.exception("Pool Pilot: scheduler notification handling failed")
 
     @property
     def maintenance_mode(self) -> bool:

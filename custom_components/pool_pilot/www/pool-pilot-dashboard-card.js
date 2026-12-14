@@ -2670,6 +2670,8 @@ class PoolPilotDashboardCard extends HTMLElement {
               description,
             })
             .then(() => {
+              this._selectedJournalId = null;
+              this._pendingJournalCat = null;
               this._panel = "journal";
               setTimeout(() => this.render(), 500);
             })
@@ -2703,6 +2705,8 @@ class PoolPilotDashboardCard extends HTMLElement {
               description: comment,
             })
             .then(() => {
+              this._selectedJournalId = null;
+              this._pendingJournalCat = null;
               this._panel = "journal";
               setTimeout(() => this.render(), 500);
             })
