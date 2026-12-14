@@ -62,3 +62,35 @@ def test_product_editor_fields_remain_escaped() -> None:
     assert 'value="${this._esc(id || "")}"' in src
     assert 'this._esc(this._field("friendly_name"' in src
     assert 'this._esc(this._field("brand"' in src
+
+
+def test_extended_render_paths_escape_entity_and_config_data() -> None:
+    src = _source()
+    required = (
+        "this._esc(a.id",
+        "this._esc(a.title",
+        "this._esc(a.icon",
+        "this._esc(duration)",
+        "safeStatus = this._esc(status)",
+        "safeState = this._esc(st?.state",
+        "this._esc(autoSt)",
+        "this._esc(source)",
+        "this._esc(power)",
+        "this._esc(comment)",
+        "this._esc(this._taylorValue",
+        "this._esc(this._historyError)",
+        "this._esc(selected.join",
+        "this._esc(s)}</label>",
+    )
+    for token in required:
+        assert token in src
+
+
+def test_inner_html_sinks_are_limited() -> None:
+    src = _source()
+    # The card and editor each have one deliberate innerHTML sink. User data
+    # reaching the card sink must pass through the escaping helpers above.
+    assert src.count("shadowRoot.innerHTML") == 2
+    assert "insertAdjacentHTML" not in src
+    assert "outerHTML =" not in src
+    assert "document.write" not in src

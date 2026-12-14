@@ -123,7 +123,6 @@ class ChemicalProduct:
             "name": self.name,
             "category": self.category,
             "category_label": PRODUCT_CATEGORY_LABELS.get(self.category, self.category),
-            "category_label": PRODUCT_CATEGORY_LABELS.get(self.category, self.category),
             "dosage_quantity": self.dosage_quantity,
             "dosage_unit": self.dosage_unit,
             "volume_basis_m3": self.volume_basis_m3,
