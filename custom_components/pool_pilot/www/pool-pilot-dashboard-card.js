@@ -583,7 +583,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       end = -135 + pct * 270,
       status = this._phStatus(value),
       p = this._polar(70, 70, 54, end);
-    return `<div class="gauge ph-gauge"><svg viewBox="0 0 140 140" class="ph-svg"><path class="ph-track" d="${this._arc(70, 70, 54, -135, 135)}"/><path class="ph-progress" d="${this._arc(70, 70, 54, -135, end)}"/><circle class="ph-dot" cx="${p.x}" cy="${p.y}" r="10"/><text x="70" y="78" text-anchor="middle">${display}</text></svg><div class="gauge-value gauge-value-placeholder" aria-hidden="true">&nbsp;</div><div class="gauge-label">pH</div><div class="pill ${this._qualityClass(status)}">${this._statusIcon(status)}${this._labelState(status)}</div></div>`;
+    return `<div class="gauge ph-gauge"><svg viewBox="0 0 140 140" class="ph-svg"><path class="ph-track" d="${this._arc(70, 70, 54, -135, 135)}"/><path class="ph-progress" d="${this._arc(70, 70, 54, -135, end)}"/><circle class="ph-dot" cx="${p.x}" cy="${p.y}" r="10"/><text x="70" y="78" text-anchor="middle">${this._esc(display)}</text></svg><div class="gauge-value gauge-value-placeholder" aria-hidden="true">&nbsp;</div><div class="gauge-label">pH</div><div class="pill ${this._esc(this._qualityClass(status))}">${this._statusIcon(status)}${this._esc(this._labelState(status))}</div></div>`;
   }
 
   _poolType() {
@@ -637,7 +637,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       label = isChl ? "Chlore libre" : "RedOx / ORP",
       display = raw === null ? "—" : isChl ? raw.toFixed(1).replace(".", ",") : Math.round(raw),
       unit = isChl ? "ppm" : "mV";
-    return `<div class="gauge ph-gauge chlorine-gauge"><svg viewBox="0 0 140 140" class="ph-svg"><path class="ph-track" d="${this._arc(70,70,54,-135,135)}"/><path class="ph-progress" d="${this._arc(70,70,54,-135,end)}"/><circle class="ph-dot" cx="${p.x}" cy="${p.y}" r="10"/><text x="70" y="72" text-anchor="middle" class="disinfection-value">${display}</text><text x="70" y="90" text-anchor="middle" class="gauge-unit">${unit}</text></svg><div class="gauge-value gauge-value-placeholder" aria-hidden="true">&nbsp;</div><div class="gauge-label">${label}</div><div class="pill ${this._qualityClass(status)}">${this._statusIcon(status)}${this._labelState(status)}</div></div>`;
+    return `<div class="gauge ph-gauge chlorine-gauge"><svg viewBox="0 0 140 140" class="ph-svg"><path class="ph-track" d="${this._arc(70,70,54,-135,135)}"/><path class="ph-progress" d="${this._arc(70,70,54,-135,end)}"/><circle class="ph-dot" cx="${p.x}" cy="${p.y}" r="10"/><text x="70" y="72" text-anchor="middle" class="disinfection-value">${this._esc(display)}</text><text x="70" y="90" text-anchor="middle" class="gauge-unit">${this._esc(unit)}</text></svg><div class="gauge-value gauge-value-placeholder" aria-hidden="true">&nbsp;</div><div class="gauge-label">${this._esc(label)}</div><div class="pill ${this._qualityClass(status)}">${this._statusIcon(status)}${this._labelState(status)}</div></div>`;
   }
   _smallDevice(label, icon, entity) {
     const safeLabel = this._esc(label);
@@ -962,7 +962,7 @@ class PoolPilotDashboardCard extends HTMLElement {
         ? String(n)
         : String(Math.round(n * 10) / 10)
       : "—";
-    return `<div class="strip-range-row ${cls}"><div class="strip-range-head"><strong>${label}</strong><span>${shown}${unit ? ` ${unit}` : ""}${extra}</span></div><div class="strip-range-bar"><div class="strip-ok" style="left:${okLeft}%;width:${okWidth}%"></div>${has ? `<div class="strip-marker" style="left:${pct}%"><i></i><b>${shown}</b></div>` : ""}</div></div>`;
+    return `<div class="strip-range-row ${this._esc(cls)}"><div class="strip-range-head"><strong>${this._esc(label)}</strong><span>${this._esc(shown)}${unit ? ` ${this._esc(unit)}` : ""}${this._esc(extra)}</span></div><div class="strip-range-bar"><div class="strip-ok" style="left:${okLeft}%;width:${okWidth}%"></div>${has ? `<div class="strip-marker" style="left:${pct}%"><i></i><b>${this._esc(shown)}</b></div>` : ""}</div></div>`;
   }
   _stripRangesPanel(strip) {
     const ph =
@@ -1394,13 +1394,13 @@ class PoolPilotDashboardCard extends HTMLElement {
     return `<div class="full-sheet journal-form-sheet"><div class="journal-form-top"><button data-panel="journalAdd"><ha-icon icon="mdi:chevron-left"></ha-icon></button><span>Catégories</span></div><h2>Catégories</h2><div class="journal-cats">${this._journalCategories()
       .map(
         (c) =>
-          `<button data-journal-cat="${c}">${this._journalCategoryLabel(c)}</button>`,
+          `<button data-journal-cat="${this._esc(c)}">${this._esc(this._journalCategoryLabel(c))}</button>`,
       )
       .join("")}</div></div>`;
   }
   _journalAddPanel() {
     const c = this._pendingJournalCat || "note";
-    return `<div class="full-sheet journal-form-sheet"><div class="journal-form-top"><button data-panel="journal"><span>Annuler</span></button><button data-save-journal="1"><strong>Enregistrer</strong></button></div><h2>Nouvel item</h2><button class="journal-select-cat" data-panel="journalCats">${this._journalCategoryLabel(c)}</button><label>Commentaire</label><textarea name="journal_comment"></textarea><div class="journal-date-pill"><span>Date</span><strong>${new Date().toLocaleString("fr-FR", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</strong></div></div>`;
+    return `<div class="full-sheet journal-form-sheet"><div class="journal-form-top"><button data-panel="journal"><span>Annuler</span></button><button data-save-journal="1"><strong>Enregistrer</strong></button></div><h2>Nouvel item</h2><button class="journal-select-cat" data-panel="journalCats">${this._esc(this._journalCategoryLabel(c))}</button><label>Commentaire</label><textarea name="journal_comment"></textarea><div class="journal-date-pill"><span>Date</span><strong>${this._esc(new Date().toLocaleString("fr-FR", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }))}</strong></div></div>`;
   }
 
   _entityByCandidates(explicitKey, candidates) {
@@ -1801,7 +1801,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       h = 220,
       p = 28;
     if (!rows.length)
-      return `<div class="history-empty">Aucune donnée disponible pour ${def.label}.</div>`;
+      return `<div class="history-empty">Aucune donnée disponible pour ${this._esc(def.label)}.</div>`;
     let min = Math.min(...rows.map((x) => x.v)),
       max = Math.max(...rows.map((x) => x.v));
     if (min === max) {
@@ -1823,7 +1823,7 @@ class PoolPilotDashboardCard extends HTMLElement {
           : def.key === "disinfection" && def.unit === "mV"
             ? Math.round(last)
             : last.toFixed(1).replace(".", ",");
-    return `<div class="history-card"><div class="history-head"><div><strong>${def.label}</strong><span>${rows.length} points</span></div><b>${fmt}${def.unit ? " " + def.unit : ""}</b></div><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line x1="${p}" y1="${p}" x2="${p}" y2="${h - p}"/><line x1="${p}" y1="${h - p}" x2="${w - p}" y2="${h - p}"/><polyline points="${pts}"/></svg><div class="history-scale"><span>${min.toFixed(def.key === "ph" ? 2 : 1).replace(".", ",")} ${def.unit}</span><span>${max.toFixed(def.key === "ph" ? 2 : 1).replace(".", ",")} ${def.unit}</span></div></div>`;
+    return `<div class="history-card"><div class="history-head"><div><strong>${this._esc(def.label)}</strong><span>${rows.length} points</span></div><b>${this._esc(fmt)}${def.unit ? " " + this._esc(def.unit) : ""}</b></div><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line x1="${p}" y1="${p}" x2="${p}" y2="${h - p}"/><line x1="${p}" y1="${h - p}" x2="${w - p}" y2="${h - p}"/><polyline points="${this._esc(pts)}"/></svg><div class="history-scale"><span>${this._esc(min.toFixed(def.key === "ph" ? 2 : 1).replace(".", ","))} ${this._esc(def.unit)}</span><span>${this._esc(max.toFixed(def.key === "ph" ? 2 : 1).replace(".", ","))} ${this._esc(def.unit)}</span></div></div>`;
   }
   _historyPanel() {
     const period =
