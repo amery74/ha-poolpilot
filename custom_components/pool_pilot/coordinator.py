@@ -921,8 +921,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             "alkalinity": ("alkalinity", "tac", "strip_alkalinity"),
             "calcium": ("calcium", "hardness", "th", "strip_calcium"),
             "cya": ("cya", "stabilizer", "stabilisant", "strip_cya"),
-            "free_chlorine": ("free_chlorine", "chlorine_free", "chlore_libre", "strip_free_chlorine"),
-            "total_chlorine": ("total_chlorine", "chlorine_total", "chlore_total", "strip_total_chlorine"),
+            "free_chlorine": ("free_chlorine", "free_chlorine_slow", "chlorine_free", "chlore_libre", "strip_free_chlorine"),
+            "total_chlorine": ("total_chlorine", "total_chlorine_slow", "chlorine_total", "chlore_total", "strip_total_chlorine"),
             "temperature": ("temperature", "temp", "strip_temperature"),
             "air_temperature": ("air_temperature", "air_temp", "temperature_air", "strip_air_temperature"),
         }
