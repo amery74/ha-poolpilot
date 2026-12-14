@@ -83,3 +83,38 @@ def test_taylor_uses_lsi_attributes_with_strip_fallback() -> None:
     assert "stripAttrs.calcium" in src
     assert "stripAttrs.cya" in src
     assert "stripAttrs.temperature" in src
+
+
+def test_maintenance_stops_only_owned_timed_filtration() -> None:
+    src = COORDINATOR.read_text(encoding="utf-8")
+    maintenance = src[
+        src.index("async def async_set_maintenance_mode"):
+        src.index("async def async_start_recommended_filtration")
+    ]
+    assert "async_stop_auto_filter(turn_off=True)" in maintenance
+    timed_stop = src[
+        src.index("async def async_stop_auto_filter"):
+        src.index("def _auto_filter_remaining_hours")
+    ]
+    assert "and owned" in timed_stop
+
+
+def test_cycle_rollover_is_included_in_persisted_tick_state() -> None:
+    src = COORDINATOR.read_text(encoding="utf-8")
+    tick = src[
+        src.index("async def _async_auto_schedule_tick"):
+        src.index("@property\n    def maintenance_mode")
+    ]
+    assert tick.index("before = (") < tick.index("self._reset_auto_day_if_needed(now)")
+    assert "if before != after:" in tick
+    assert "await self._async_persist_state()" in tick
+
+
+def test_background_callbacks_are_shutdown_guarded() -> None:
+    src = COORDINATOR.read_text(encoding="utf-8")
+    assert 'async def _async_daily_summary' in src
+    daily = src[
+        src.index("async def _async_daily_summary"):
+        src.index("def _low_stock_recommendations")
+    ]
+    assert "if self._shutdown:" in daily

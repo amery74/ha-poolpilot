@@ -414,8 +414,9 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
                     value = ",".join(str(v) for v in value if v)
                 new_options[dst] = value
         self.hass.config_entries.async_update_entry(self.config_entry, options=new_options)
-        self._setup_daily_summary_timer()
-        await self.async_request_refresh()
+        if not self._shutdown:
+            self._setup_daily_summary_timer()
+            await self.async_request_refresh()
 
     async def async_send_test_notification(self) -> None:
         await self._send_notification("Test Pool Pilot", "Les notifications Pool Pilot sont correctement configurées.", tag="test", force=True)
@@ -453,6 +454,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         self._daily_summary_unsub = async_track_time_change(self.hass, self._async_daily_summary, hour=hour, minute=minute, second=0)
 
     async def _async_daily_summary(self, now: datetime) -> None:
+        if self._shutdown:
+            return
         data = self.data or self._calculate()
         msg = [
             f"Qualité de l'eau : {round(data.health_score, 1)} %",
@@ -1033,6 +1036,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
 
     async def _async_scheduler_turn_pump_off_if_owned(self) -> None:
         pump = self._pump_control_entity()
+        if self._shutdown:
+            return
         if pump and self._auto_schedule_owns_pump:
             await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": pump}, blocking=True)
         self._auto_schedule_owns_pump = False
@@ -1052,6 +1057,11 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             return
 
         now = dt_util.as_local(now)
+        before = (
+            self._auto_schedule_day,
+            round(self._auto_schedule_seconds_today, 3),
+            self._auto_schedule_owns_pump,
+        )
         self._reset_auto_day_if_needed(now)
         start, end = self._allowed_window_today(now)
         await self._async_refresh_forecast_daily_max()
@@ -1061,11 +1071,6 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         target_hours = self._auto_schedule_target_hours()
         done_hours = self._auto_schedule_seconds_today / 3600
         pump_is_on = self._is_on(self._pump_state_entity() or pump)
-        before = (
-            self._auto_schedule_day,
-            round(self._auto_schedule_seconds_today, 3),
-            self._auto_schedule_owns_pump,
-        )
 
         if (
             self._auto_schedule_enabled
@@ -1086,6 +1091,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             and start <= now < end
             and done_hours < target_hours
         )
+        if self._shutdown:
+            return
         if should_run and pump_is_on is not True:
             await self.hass.services.async_call(
                 "homeassistant", "turn_on", {"entity_id": pump}, blocking=True
@@ -1119,7 +1126,7 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             # Cancel only Pool Pilot-owned actions. Manual HA control remains available.
             self._auto_schedule_enabled = False
             await self._async_scheduler_turn_pump_off_if_owned()
-            await self.async_stop_auto_filter(turn_off=False)
+            await self.async_stop_auto_filter(turn_off=True)
             self._append_journal_entry("maintenance", "Mode Maintenance activé", "Les automatismes Pool Pilot sont suspendus. Les mesures continuent d’être enregistrées.", entry_type="maintenance")
         else:
             self._append_journal_entry("maintenance", "Mode Maintenance désactivé", "Les automatismes Pool Pilot peuvent de nouveau être activés.", entry_type="maintenance")
