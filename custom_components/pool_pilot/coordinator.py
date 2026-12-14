@@ -260,9 +260,12 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         self._last_product_confirmed: str | None = None
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}_{entry.entry_id}")
         self.products: dict[str, ChemicalProduct] = {}
+        self._startup_unsub: Callable[[], None] | None = None
+        self._shutdown: bool = False
         self._auto_filter_unsub: Callable[[], None] | None = None
         self._auto_filter_start: datetime | None = None
         self._auto_filter_end: datetime | None = None
+        self._auto_filter_owns_pump: bool = False
         self._auto_schedule_enabled: bool = False
         self._maintenance_mode: bool = False
         self._auto_schedule_unsub: Callable[[], None] | None = None
@@ -314,10 +317,24 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         if entities:
             self._unsubscribe = async_track_state_change_event(self.hass, entities, self._async_state_changed)
 
-        # Delay background jobs until after HA has had time to start.
-        async_call_later(self.hass, 30, self._async_startup_refresh_later)
+        # Delay background jobs until after HA has had time to start. Keep the
+        # unsubscribe callback so a config-entry reload cannot leave an old
+        # coordinator alive in the background.
+        self._shutdown = False
+        self._startup_unsub = async_call_later(
+            self.hass, 30, self._async_startup_refresh_later
+        )
 
     async def _async_startup_refresh_later(self, _now=None) -> None:
+        self._startup_unsub = None
+        if self._shutdown:
+            return
+        try:
+            await self._async_restore_auto_filter_timer()
+        except Exception:
+            _LOGGER.exception("Pool Pilot: timed filtration restore failed")
+        if self._shutdown:
+            return
         try:
             await self._async_refresh_forecast_daily_max()
         except Exception:
@@ -327,12 +344,23 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         except Exception:
             _LOGGER.exception("Pool Pilot: startup data refresh failed")
         try:
-            self._auto_schedule_unsub = async_track_time_interval(self.hass, self._async_auto_schedule_tick, timedelta(minutes=1))
+            if self._shutdown:
+                return
+            if self._auto_schedule_unsub:
+                self._auto_schedule_unsub()
+            self._auto_schedule_unsub = async_track_time_interval(
+                self.hass, self._async_auto_schedule_tick, timedelta(minutes=1)
+            )
             self._setup_daily_summary_timer()
+            await self._async_auto_schedule_tick(dt_util.now())
         except Exception:
             _LOGGER.exception("Pool Pilot: startup timer setup failed")
 
-    def async_shutdown(self) -> None:
+    async def async_shutdown(self) -> None:
+        """Stop every callback owned by this coordinator and persist runtime state."""
+        self._shutdown = True
+        if self._startup_unsub:
+            self._startup_unsub(); self._startup_unsub = None
         if self._unsubscribe:
             self._unsubscribe(); self._unsubscribe = None
         if self._auto_filter_unsub:
@@ -341,6 +369,10 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             self._auto_schedule_unsub(); self._auto_schedule_unsub = None
         if self._daily_summary_unsub:
             self._daily_summary_unsub(); self._daily_summary_unsub = None
+        try:
+            await self._async_persist_state()
+        except Exception:
+            _LOGGER.exception("Pool Pilot: failed to persist scheduler state during shutdown")
 
 
     def _notification_services(self) -> list[str]:
@@ -534,6 +566,16 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         self.raw_measurements = list(stored.get("raw_measurements", []))
         self.maintenance_journal = list(stored.get("maintenance_journal", []))
 
+    @staticmethod
+    def _stored_datetime(value: Any) -> datetime | None:
+        if not value:
+            return None
+        try:
+            parsed = dt_util.parse_datetime(str(value))
+            return dt_util.as_local(parsed) if parsed else None
+        except Exception:
+            return None
+
     async def async_load_scheduler_state(self) -> None:
         stored = await self._store.async_load() or {}
         self._auto_schedule_enabled = bool(stored.get("auto_schedule_enabled", False))
@@ -542,9 +584,34 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         self._last_journal_summary_day = stored.get("last_journal_summary_day")
         self._auto_schedule_day = stored.get("auto_schedule_day")
         self._auto_schedule_seconds_today = float(stored.get("auto_schedule_seconds_today", 0.0) or 0.0)
+        self._auto_schedule_owns_pump = bool(stored.get("auto_schedule_owns_pump", False))
+        self._auto_filter_start = self._stored_datetime(stored.get("auto_filter_start"))
+        self._auto_filter_end = self._stored_datetime(stored.get("auto_filter_end"))
+        self._auto_filter_owns_pump = bool(stored.get("auto_filter_owns_pump", False))
+
+    def _storage_payload(self) -> dict[str, Any]:
+        return {
+            "products": [p.as_dict() for p in self.products.values()],
+            "auto_schedule_enabled": self._auto_schedule_enabled,
+            "auto_schedule_owns_pump": self._auto_schedule_owns_pump,
+            "auto_filter_start": self._auto_filter_start.isoformat() if self._auto_filter_start else None,
+            "auto_filter_end": self._auto_filter_end.isoformat() if self._auto_filter_end else None,
+            "auto_filter_owns_pump": self._auto_filter_owns_pump,
+            "strip_test": self.strip_test,
+            "raw_measurements": self.raw_measurements,
+            "maintenance_journal": self.maintenance_journal,
+            "auto_schedule_day": self._auto_schedule_day,
+            "auto_schedule_seconds_today": self._auto_schedule_seconds_today,
+            "maintenance_mode": self._maintenance_mode,
+            "journal_alert_keys": sorted(self._journal_alert_keys),
+            "last_journal_summary_day": self._last_journal_summary_day,
+        }
+
+    async def _async_persist_state(self) -> None:
+        await self._store.async_save(self._storage_payload())
 
     async def async_save_products(self) -> None:
-        await self._store.async_save({"products": [p.as_dict() for p in self.products.values()], "auto_schedule_enabled": self._auto_schedule_enabled, "strip_test": self.strip_test, "raw_measurements": self.raw_measurements, "maintenance_journal": self.maintenance_journal, "auto_schedule_day": self._auto_schedule_day, "auto_schedule_seconds_today": self._auto_schedule_seconds_today, "maintenance_mode": self._maintenance_mode, "journal_alert_keys": sorted(self._journal_alert_keys), "last_journal_summary_day": self._last_journal_summary_day})
+        await self._async_persist_state()
         self.async_set_updated_data(self._calculate())
 
     async def async_add_product(self, **data: Any) -> str:
@@ -811,25 +878,36 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             h, m = default.split(":", 1)
             return int(h), int(m)
 
-    def _allowed_window_today(self) -> tuple[datetime, datetime]:
-        """Return today's allowed smart-filtration interval.
+    def _allowed_window_today(
+        self, reference: datetime | None = None
+    ) -> tuple[datetime, datetime]:
+        """Return the filtration window containing or following the reference time.
 
-        ``centered`` keeps the historical behavior: the automatically calculated
-        duration is centered around the user-selected central hour. ``window``
-        starts no earlier than ``auto_start_time`` and ends no later than
-        ``auto_end_time``. The duration calculation itself remains automatic.
+        For an overnight window such as 22:00 -> 06:00, times after midnight
+        still belong to the window that started on the previous calendar day.
         """
-        now = dt_util.now()
+        now = dt_util.as_local(reference or dt_util.now())
         today = now.date()
-        base = dt_util.as_local(datetime.combine(today, datetime.min.time())).replace(second=0, microsecond=0)
-        placement = str(self.option(CONF_FILTRATION_PLACEMENT_MODE, DEFAULT_FILTRATION_PLACEMENT_MODE))
+        base = dt_util.as_local(
+            datetime.combine(today, datetime.min.time())
+        ).replace(second=0, microsecond=0)
+        placement = str(
+            self.option(
+                CONF_FILTRATION_PLACEMENT_MODE,
+                DEFAULT_FILTRATION_PLACEMENT_MODE,
+            )
+        )
         if placement == FILTRATION_PLACEMENT_WINDOW:
             sh, sm = self._parse_time_option(CONF_AUTO_START_TIME, DEFAULT_AUTO_START_TIME)
             eh, em = self._parse_time_option(CONF_AUTO_END_TIME, DEFAULT_AUTO_END_TIME)
             start = base + timedelta(hours=sh, minutes=sm)
-            end = base + timedelta(hours=eh, minutes=em)
+            same_day_end = base + timedelta(hours=eh, minutes=em)
+            end = same_day_end
             if end <= start:
                 end += timedelta(days=1)
+                if now < same_day_end:
+                    start -= timedelta(days=1)
+                    end -= timedelta(days=1)
             return start, end
 
         try:
@@ -852,13 +930,16 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             end = day_end
         return start, end
 
-    def _reset_auto_day_if_needed(self) -> None:
-        today = dt_util.now().date().isoformat()
-        if self._auto_schedule_day != today:
-            self._auto_schedule_day = today
+    def _reset_auto_day_if_needed(self, reference: datetime | None = None) -> None:
+        now = dt_util.as_local(reference or dt_util.now())
+        start, _end = self._allowed_window_today(now)
+        cycle_day = start.date().isoformat()
+        if self._auto_schedule_day != cycle_day:
+            self._auto_schedule_day = cycle_day
             self._auto_schedule_seconds_today = 0.0
             self._auto_schedule_last_tick = None
-            self._auto_schedule_owns_pump = False
+            # Keep pump ownership across a midnight boundary. The next tick
+            # must still be able to stop a pump Pool Pilot started.
 
     def _auto_schedule_target_hours(self, recommended_hours: float | None = None) -> float:
         """Return the smart daily target, capped to 24h.
@@ -897,9 +978,9 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
     def _next_schedule_start(self) -> datetime | None:
         if not self._auto_schedule_enabled:
             return None
-        self._reset_auto_day_if_needed()
         now = dt_util.now()
-        start, end = self._allowed_window_today()
+        self._reset_auto_day_if_needed(now)
+        start, end = self._allowed_window_today(now)
         target = self._auto_schedule_target_hours()
         done = self._auto_schedule_seconds_today / 3600
         if now < start and done < target:
@@ -957,37 +1038,72 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         self._auto_schedule_owns_pump = False
 
     async def _async_auto_schedule_tick(self, now: datetime) -> None:
-        if self._maintenance_mode:
+        """Run one smart-filtration reconciliation tick."""
+        if self._shutdown:
             return
-        """Auto intelligent daily filtration.
+        if self._maintenance_mode:
+            if self._auto_schedule_owns_pump:
+                await self._async_scheduler_turn_pump_off_if_owned()
+                await self._async_persist_state()
+            return
 
-        Enabled once, it runs every day in a window centered on the configured hour,
-        until the smart target computed from water temperature and weather is met.
-        """
         pump = self._pump_control_entity()
         if not pump:
             return
-        self._reset_auto_day_if_needed()
+
         now = dt_util.as_local(now)
-        start, end = self._allowed_window_today()
+        self._reset_auto_day_if_needed(now)
+        start, end = self._allowed_window_today(now)
         await self._async_refresh_forecast_daily_max()
+        if self._shutdown:
+            return
+
         target_hours = self._auto_schedule_target_hours()
         done_hours = self._auto_schedule_seconds_today / 3600
-        pump_is_on = self._is_on(pump)
+        pump_is_on = self._is_on(self._pump_state_entity() or pump)
+        before = (
+            self._auto_schedule_day,
+            round(self._auto_schedule_seconds_today, 3),
+            self._auto_schedule_owns_pump,
+        )
 
-        if self._auto_schedule_enabled and self._auto_schedule_last_tick and pump_is_on is True and start <= now <= end:
-            delta = max(0, min(120, (now - self._auto_schedule_last_tick).total_seconds()))
+        if (
+            self._auto_schedule_enabled
+            and self._auto_schedule_last_tick
+            and pump_is_on is True
+            and start <= now <= end
+        ):
+            delta = max(
+                0,
+                min(120, (now - self._auto_schedule_last_tick).total_seconds()),
+            )
             self._auto_schedule_seconds_today += delta
             done_hours = self._auto_schedule_seconds_today / 3600
         self._auto_schedule_last_tick = now
 
-        should_run = bool(self._auto_schedule_enabled and start <= now < end and done_hours < target_hours)
+        should_run = bool(
+            self._auto_schedule_enabled
+            and start <= now < end
+            and done_hours < target_hours
+        )
         if should_run and pump_is_on is not True:
-            await self.hass.services.async_call("homeassistant", "turn_on", {"entity_id": pump}, blocking=True)
+            await self.hass.services.async_call(
+                "homeassistant", "turn_on", {"entity_id": pump}, blocking=True
+            )
             self._auto_schedule_owns_pump = True
         elif (not should_run) and self._auto_schedule_owns_pump:
-            await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": pump}, blocking=True)
+            await self.hass.services.async_call(
+                "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
+            )
             self._auto_schedule_owns_pump = False
+
+        after = (
+            self._auto_schedule_day,
+            round(self._auto_schedule_seconds_today, 3),
+            self._auto_schedule_owns_pump,
+        )
+        if before != after:
+            await self._async_persist_state()
         self.async_set_updated_data(self._calculate())
 
     @property
@@ -1028,16 +1144,50 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
     async def async_stop_recommended_filtration(self, turn_off: bool = True) -> None:
         """Disable the smart recommended filtration schedule and optionally stop the pump."""
         self._auto_schedule_enabled = False
-        await self.async_save_products()
         await self._async_scheduler_turn_pump_off_if_owned()
+        await self.async_save_products()
         if turn_off:
             await self.async_stop_auto_filter(turn_off=True)
         await self.async_request_refresh()
 
+    async def _async_finish_auto_filter(self, _now: datetime | None = None) -> None:
+        """Finish a persisted timed filtration run."""
+        if self._shutdown:
+            return
+        if self._auto_filter_unsub:
+            self._auto_filter_unsub()
+            self._auto_filter_unsub = None
+        pump = self._pump_control_entity()
+        owned = self._auto_filter_owns_pump
+        self._auto_filter_start = None
+        self._auto_filter_end = None
+        self._auto_filter_owns_pump = False
+        if owned and pump and self._is_on(self._pump_state_entity() or pump) is True:
+            await self.hass.services.async_call(
+                "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
+            )
+        await self._async_persist_state()
+        await self.async_request_refresh()
+
+    async def _async_restore_auto_filter_timer(self) -> None:
+        """Re-arm a timed filtration run after restart or config-entry reload."""
+        if self._shutdown or not self._auto_filter_end:
+            return
+        if self._auto_filter_unsub:
+            self._auto_filter_unsub()
+            self._auto_filter_unsub = None
+        remaining = (self._auto_filter_end - dt_util.now()).total_seconds()
+        if remaining <= 0:
+            await self._async_finish_auto_filter()
+            return
+        self._auto_filter_unsub = async_call_later(
+            self.hass, remaining, self._async_finish_auto_filter
+        )
+
     async def async_start_auto_filter(self, duration_hours: float | None = None) -> None:
+        """Start a persisted timed filtration run."""
         if self._maintenance_mode:
             raise ValueError("Pool Pilot est en mode Maintenance")
-        """Start pump for the recommended filtration duration, then stop it automatically."""
         pump = self._pump_control_entity()
         if not pump:
             raise ValueError("Aucune commande de pompe pilotable n’est configurée")
@@ -1051,31 +1201,45 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             self._auto_filter_unsub()
             self._auto_filter_unsub = None
 
-        self._auto_filter_start = dt_util.now()
+        now = dt_util.now()
+        pump_is_on = self._is_on(self._pump_state_entity() or pump)
+        already_owned = self._auto_filter_owns_pump
+        if pump_is_on is not True:
+            await self.hass.services.async_call(
+                "homeassistant", "turn_on", {"entity_id": pump}, blocking=True
+            )
+            self._auto_filter_owns_pump = True
+        else:
+            self._auto_filter_owns_pump = already_owned
 
-        self._auto_filter_end = self._auto_filter_start + timedelta(hours=hours)
-        await self.hass.services.async_call("homeassistant", "turn_on", {"entity_id": pump}, blocking=True)
-
-        async def _finish(now: datetime) -> None:
-            self._auto_filter_unsub = None
-            self._auto_filter_start = None
-            self._auto_filter_end = None
-            await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": pump}, blocking=True)
-            await self.async_request_refresh()
-
-        self._auto_filter_unsub = async_call_later(self.hass, hours * 3600, _finish)
+        self._auto_filter_start = now
+        self._auto_filter_end = now + timedelta(hours=hours)
+        self._auto_filter_unsub = async_call_later(
+            self.hass, hours * 3600, self._async_finish_auto_filter
+        )
+        await self._async_persist_state()
         await self.async_request_refresh()
 
     async def async_stop_auto_filter(self, turn_off: bool = True) -> None:
-        """Cancel automatic filtration and optionally stop the pump."""
+        """Cancel timed filtration and only stop a pump Pool Pilot owns."""
         if self._auto_filter_unsub:
             self._auto_filter_unsub()
             self._auto_filter_unsub = None
+        pump = self._pump_control_entity()
+        owned = self._auto_filter_owns_pump
         self._auto_filter_start = None
         self._auto_filter_end = None
-        pump = self._pump_control_entity()
-        if turn_off and pump:
-            await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": pump}, blocking=True)
+        self._auto_filter_owns_pump = False
+        if (
+            turn_off
+            and owned
+            and pump
+            and self._is_on(self._pump_state_entity() or pump) is True
+        ):
+            await self.hass.services.async_call(
+                "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
+            )
+        await self._async_persist_state()
         await self.async_request_refresh()
 
     def _auto_filter_remaining_hours(self) -> float | None:
@@ -1086,6 +1250,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
 
     @callback
     def _async_state_changed(self, event: Event[EventStateChangedData]) -> None:
+        if self._shutdown:
+            return
         self.async_set_updated_data(self._calculate())
 
     async def _async_refresh_forecast_daily_max(self) -> None:

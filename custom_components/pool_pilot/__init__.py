@@ -245,7 +245,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PoolPilotConfigEntry) ->
 async def async_unload_entry(hass: HomeAssistant, entry: PoolPilotConfigEntry) -> bool:
     coordinator = getattr(entry, "runtime_data", None) or hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if coordinator is not None:
-        coordinator.async_shutdown()
+        await coordinator.async_shutdown()
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
