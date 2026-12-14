@@ -107,14 +107,12 @@ CONF_NOTIFY_MOBILE_SERVICES: Final = "notify_mobile_services"
 CONF_NOTIFY_DAILY_SUMMARY_ENABLED: Final = "notify_daily_summary_enabled"
 CONF_NOTIFY_DAILY_SUMMARY_TIME: Final = "notify_daily_summary_time"
 CONF_NOTIFY_STOCK_LOW_ENABLED: Final = "notify_stock_low_enabled"
-CONF_NOTIFY_BATTERY_LOW_ENABLED: Final = "notify_battery_low_enabled"
 
 DEFAULT_NOTIFICATIONS_ENABLED: Final = False
 DEFAULT_NOTIFY_PERSISTENT: Final = True
 DEFAULT_NOTIFY_DAILY_SUMMARY_ENABLED: Final = False
 DEFAULT_NOTIFY_DAILY_SUMMARY_TIME: Final = "09:00"
 DEFAULT_NOTIFY_STOCK_LOW_ENABLED: Final = True
-DEFAULT_NOTIFY_BATTERY_LOW_ENABLED: Final = True
 
 CONF_NOTIFY_ALERTS_ENABLED: Final = "notify_alerts_enabled"
 CONF_NOTIFY_RECOMMENDATIONS_ENABLED: Final = "notify_recommendations_enabled"

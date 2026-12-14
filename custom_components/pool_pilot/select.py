@@ -67,12 +67,14 @@ class PoolPilotFilteringModeSelect(PoolPilotEntity, SelectEntity):
         if option not in FILTERING_MODES:
             option = "auto"
 
+        # Apply scheduler state first. Updating the config entry reloads the
+        # integration, so doing this in the opposite order can leave the old
+        # coordinator running with stale state.
+        await self.coordinator.async_set_auto_schedule_enabled(option == "auto")
+
         options = dict(self._entry.options)
         options[CONF_FILTERING_MODE] = option
         self.hass.config_entries.async_update_entry(self._entry, options=options)
-
-        await self.coordinator.async_set_auto_schedule_enabled(option == "auto")
-        await self.coordinator.async_request_refresh()
 
 
 class PoolPilotFiltrationPlacementSelect(PoolPilotEntity, SelectEntity):

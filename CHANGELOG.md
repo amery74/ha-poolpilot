@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.5.5] - 2026-12-14
+
+### Reliability and controls
+- Keeps pump ownership and timed-run end state when the pump entity is unknown or unavailable, and retries the stop later.
+- Smart filtration no longer attempts to start the pump while its state is unknown.
+- Timed filtration refuses to start when pump state cannot be determined safely.
+- Applies the Options-flow filtration mode to the live scheduler before the config-entry reload.
+- Updates the filtration-mode select in the safe order: scheduler first, option persistence second.
+- Optional entity selectors now use suggested values and can be cleared again.
+
+### Strip tests and notifications
+- Fixes the strip-test service field names for free and total chlorine.
+- Implements strip-test reminder notifications.
+- Implements automatic-filtration start/finish notifications with persisted transition state.
+- Removes the unsupported low-battery notification option/documentation instead of exposing a setting with no backend source.
+
+### Dashboard
+- Saves the RedOx target from Dashboard settings and resolves its number entity without automatic linking.
+- Replaces invalid weather forecast requests with a single Home Assistant `weather/subscribe_forecast` subscription per weather entity.
+- Unsubscribes weather forecast listeners when the card disconnects or changes weather entity.
+- Clears stale journal selection state when opening a new journal entry.
+
 ## [1.5.4] - 2026-12-14
 
 ### Scheduler reliability

@@ -313,7 +313,7 @@ update_strip_test:
           step: 1
           unit_of_measurement: ppm
           mode: box
-    free_chlorine_slow:
+    free_chlorine:
       name: Chlore libre
       selector:
         number:
@@ -322,7 +322,7 @@ update_strip_test:
           step: 0.1
           unit_of_measurement: ppm
           mode: box
-    total_chlorine_slow:
+    total_chlorine:
       name: Chlore total
       selector:
         number:
@@ -488,10 +488,6 @@ set_notification_preferences:
         text:
     stock_low_enabled:
       name: Stock faible
-      selector:
-        boolean:
-    battery_low_enabled:
-      name: Batterie faible
       selector:
         boolean:
     alerts_enabled:

@@ -283,7 +283,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         self._last_notified_alert_key: str | None = None
         self._last_notified_recommendation_key: str | None = None
         self._last_stock_low_day: str | None = None
-        self._last_battery_low_day: str | None = None
+        self._last_strip_reminder_day: str | None = None
+        self._last_filtration_notification_state: str | None = None
         self._journal_alert_keys: set[str] = set()
         self._last_journal_summary_day: str | None = None
 
@@ -400,7 +401,6 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             "daily_summary_enabled": CONF_NOTIFY_DAILY_SUMMARY_ENABLED,
             "daily_summary_time": CONF_NOTIFY_DAILY_SUMMARY_TIME,
             "stock_low_enabled": CONF_NOTIFY_STOCK_LOW_ENABLED,
-            "battery_low_enabled": CONF_NOTIFY_BATTERY_LOW_ENABLED,
             "alerts_enabled": CONF_NOTIFY_ALERTS_ENABLED,
             "recommendations_enabled": CONF_NOTIFY_RECOMMENDATIONS_ENABLED,
             "filtration_enabled": CONF_NOTIFY_FILTRATION_ENABLED,
@@ -493,28 +493,64 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         if not self.option(CONF_NOTIFICATIONS_ENABLED, DEFAULT_NOTIFICATIONS_ENABLED):
             return
 
-        today = dt_util.now().date().isoformat()
+        now = dt_util.now()
+        today = now.date().isoformat()
+        persist_markers = False
 
         primary = data.pool_alerts[0] if data.pool_alerts else None
         alert_key = str(primary.get("id") or primary.get("title")) if primary else None
-        if self.option(CONF_NOTIFY_ALERTS_ENABLED, DEFAULT_NOTIFY_ALERTS_ENABLED) and alert_key and alert_key != self._last_notified_alert_key:
+        if (
+            self.option(CONF_NOTIFY_ALERTS_ENABLED, DEFAULT_NOTIFY_ALERTS_ENABLED)
+            and alert_key
+            and alert_key != self._last_notified_alert_key
+        ):
             self._last_notified_alert_key = alert_key
-            msg = str(primary.get("summary") or primary.get("description") or data.alert_summary or "Alerte Pool Pilot")
+            msg = str(
+                primary.get("summary")
+                or primary.get("description")
+                or data.alert_summary
+                or "Alerte Pool Pilot"
+            )
             if data.recommendations:
                 r = data.recommendations[0]
                 msg += f"\nAction : ajouter {self._fmt_quantity(r.quantity, r.unit)} de {r.product_name}."
-            await self._send_notification(f"Pool Pilot — {primary.get('title', 'Alerte')}", msg, tag=f"alert_{alert_key}")
-            self.hass.bus.async_fire("pool_pilot_alert_created", {"entry_id": self.config_entry.entry_id, "pool": self.pool_name, "alert": primary})
+            await self._send_notification(
+                f"Pool Pilot — {primary.get('title', 'Alerte')}",
+                msg,
+                tag=f"alert_{alert_key}",
+            )
+            self.hass.bus.async_fire(
+                "pool_pilot_alert_created",
+                {
+                    "entry_id": self.config_entry.entry_id,
+                    "pool": self.pool_name,
+                    "alert": primary,
+                },
+            )
         elif not alert_key and self._last_notified_alert_key:
-            await self._send_notification("Pool Pilot — alerte résolue", "L'alerte active est terminée.", tag="alert_resolved")
-            self.hass.bus.async_fire("pool_pilot_alert_resolved", {"entry_id": self.config_entry.entry_id, "pool": self.pool_name})
+            await self._send_notification(
+                "Pool Pilot — alerte résolue",
+                "L'alerte active est terminée.",
+                tag="alert_resolved",
+            )
+            self.hass.bus.async_fire(
+                "pool_pilot_alert_resolved",
+                {"entry_id": self.config_entry.entry_id, "pool": self.pool_name},
+            )
             self._last_notified_alert_key = None
 
         rec_key = None
         if data.recommendations:
             r = data.recommendations[0]
             rec_key = f"{r.product_id}:{round(float(r.quantity or 0), 3)}:{r.unit}"
-        if self.option(CONF_NOTIFY_RECOMMENDATIONS_ENABLED, DEFAULT_NOTIFY_RECOMMENDATIONS_ENABLED) and rec_key and rec_key != self._last_notified_recommendation_key:
+        if (
+            self.option(
+                CONF_NOTIFY_RECOMMENDATIONS_ENABLED,
+                DEFAULT_NOTIFY_RECOMMENDATIONS_ENABLED,
+            )
+            and rec_key
+            and rec_key != self._last_notified_recommendation_key
+        ):
             self._last_notified_recommendation_key = rec_key
             r = data.recommendations[0]
             await self._send_notification(
@@ -522,16 +558,98 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
                 f"Ajouter {self._fmt_quantity(r.quantity, r.unit)} de {r.product_name}.",
                 tag="recommendation",
             )
-            self.hass.bus.async_fire("pool_pilot_recommendation_created", {"entry_id": self.config_entry.entry_id, "pool": self.pool_name, "recommendation": r.as_dict()})
+            self.hass.bus.async_fire(
+                "pool_pilot_recommendation_created",
+                {
+                    "entry_id": self.config_entry.entry_id,
+                    "pool": self.pool_name,
+                    "recommendation": r.as_dict(),
+                },
+            )
         elif not rec_key:
             self._last_notified_recommendation_key = None
 
-        if self.option(CONF_NOTIFY_STOCK_LOW_ENABLED, DEFAULT_NOTIFY_STOCK_LOW_ENABLED) and self._last_stock_low_day != today:
+        if (
+            self.option(CONF_NOTIFY_STOCK_LOW_ENABLED, DEFAULT_NOTIFY_STOCK_LOW_ENABLED)
+            and self._last_stock_low_day != today
+        ):
             lows = self._low_stock_recommendations(data)
             if lows:
                 self._last_stock_low_day = today
-                await self._send_notification("Pool Pilot — stock faible", "\n".join(lows), tag="stock_low")
-                self.hass.bus.async_fire("pool_pilot_stock_low", {"entry_id": self.config_entry.entry_id, "pool": self.pool_name, "items": lows})
+                await self._send_notification(
+                    "Pool Pilot — stock faible", "\n".join(lows), tag="stock_low"
+                )
+                self.hass.bus.async_fire(
+                    "pool_pilot_stock_low",
+                    {
+                        "entry_id": self.config_entry.entry_id,
+                        "pool": self.pool_name,
+                        "items": lows,
+                    },
+                )
+
+        # Strip-test reminder, at most once per calendar day while overdue.
+        if self.option(CONF_NOTIFY_STRIP_TEST_ENABLED, DEFAULT_NOTIFY_STRIP_TEST_ENABLED):
+            reminder_days = int(
+                self.option(CONF_NOTIFY_STRIP_TEST_DAYS, DEFAULT_NOTIFY_STRIP_TEST_DAYS)
+                or DEFAULT_NOTIFY_STRIP_TEST_DAYS
+            )
+            reminder_days = max(1, min(30, reminder_days))
+            updated = self._stored_datetime(self.strip_test.get("updated_at"))
+            overdue = updated is None or (now - updated) >= timedelta(days=reminder_days)
+            if overdue and self._last_strip_reminder_day != today:
+                if updated is None:
+                    message = "Aucun test bandelette n'est encore enregistré."
+                else:
+                    age_days = max(0, (now.date() - updated.date()).days)
+                    message = (
+                        f"Le dernier test bandelette date de {age_days} jour"
+                        f"{'s' if age_days > 1 else ''}. Pensez à refaire un contrôle."
+                    )
+                await self._send_notification(
+                    "Pool Pilot — rappel test bandelette",
+                    message,
+                    tag="strip_test_reminder",
+                )
+                self._last_strip_reminder_day = today
+                persist_markers = True
+
+        # Automatic-filtration notifications are transition-based and persisted.
+        filtration_state = "idle"
+        if self._auto_filter_end is not None:
+            filtration_state = (
+                "timed_stopping"
+                if self._auto_filter_owns_pump and now >= self._auto_filter_end
+                else "timed_running"
+            )
+        elif self._auto_schedule_owns_pump:
+            filtration_state = "smart_running"
+        elif self._auto_schedule_enabled and data.auto_schedule_status == "done":
+            filtration_state = "smart_done"
+
+        previous_filtration_state = self._last_filtration_notification_state
+        if filtration_state != previous_filtration_state:
+            if self.option(
+                CONF_NOTIFY_FILTRATION_ENABLED,
+                DEFAULT_NOTIFY_FILTRATION_ENABLED,
+            ):
+                if filtration_state in {"timed_running", "smart_running"} and previous_filtration_state not in {"timed_running", "smart_running"}:
+                    await self._send_notification(
+                        "Pool Pilot — filtration démarrée",
+                        "La filtration automatique vient de démarrer.",
+                        tag="filtration_started",
+                    )
+                elif filtration_state in {"idle", "smart_done"} and previous_filtration_state in {"timed_running", "timed_stopping", "smart_running"}:
+                    await self._send_notification(
+                        "Pool Pilot — filtration terminée",
+                        "La filtration automatique est terminée.",
+                        tag="filtration_finished",
+                    )
+            self._last_filtration_notification_state = filtration_state
+            persist_markers = True
+
+        if persist_markers:
+            await self._async_persist_state()
 
 
     def _available_notify_services(self) -> list[str]:
@@ -558,7 +676,6 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             "daily_summary_enabled": bool(self.option(CONF_NOTIFY_DAILY_SUMMARY_ENABLED, DEFAULT_NOTIFY_DAILY_SUMMARY_ENABLED)),
             "daily_summary_time": str(self.option(CONF_NOTIFY_DAILY_SUMMARY_TIME, DEFAULT_NOTIFY_DAILY_SUMMARY_TIME)),
             "stock_low_enabled": bool(self.option(CONF_NOTIFY_STOCK_LOW_ENABLED, DEFAULT_NOTIFY_STOCK_LOW_ENABLED)),
-            "battery_low_enabled": bool(self.option(CONF_NOTIFY_BATTERY_LOW_ENABLED, DEFAULT_NOTIFY_BATTERY_LOW_ENABLED)),
             "alerts_enabled": bool(self.option(CONF_NOTIFY_ALERTS_ENABLED, DEFAULT_NOTIFY_ALERTS_ENABLED)),
             "recommendations_enabled": bool(self.option(CONF_NOTIFY_RECOMMENDATIONS_ENABLED, DEFAULT_NOTIFY_RECOMMENDATIONS_ENABLED)),
             "filtration_enabled": bool(self.option(CONF_NOTIFY_FILTRATION_ENABLED, DEFAULT_NOTIFY_FILTRATION_ENABLED)),
@@ -589,6 +706,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         self._maintenance_mode = bool(stored.get("maintenance_mode", False))
         self._journal_alert_keys = set(stored.get("journal_alert_keys", []))
         self._last_journal_summary_day = stored.get("last_journal_summary_day")
+        self._last_strip_reminder_day = stored.get("last_strip_reminder_day")
+        self._last_filtration_notification_state = stored.get("last_filtration_notification_state")
         self._auto_schedule_day = stored.get("auto_schedule_day")
         self._auto_schedule_seconds_today = float(stored.get("auto_schedule_seconds_today", 0.0) or 0.0)
         self._auto_schedule_owns_pump = bool(stored.get("auto_schedule_owns_pump", False))
@@ -612,6 +731,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             "maintenance_mode": self._maintenance_mode,
             "journal_alert_keys": sorted(self._journal_alert_keys),
             "last_journal_summary_day": self._last_journal_summary_day,
+            "last_strip_reminder_day": self._last_strip_reminder_day,
+            "last_filtration_notification_state": self._last_filtration_notification_state,
         }
 
     async def _async_persist_state(self) -> None:
@@ -1038,13 +1159,28 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             or self.config_entry.data.get(CONF_PUMP_SWITCH)
         )
 
-    async def _async_scheduler_turn_pump_off_if_owned(self) -> None:
+    async def _async_scheduler_turn_pump_off_if_owned(self) -> bool:
+        """Try to stop a smart-scheduler-owned pump.
+
+        Returns True only when ownership can safely be released. If the state is
+        unknown/unavailable, keep ownership so a later scheduler tick can retry.
+        """
         pump = self._pump_control_entity()
         if self._shutdown:
-            return
-        if pump and self._auto_schedule_owns_pump:
-            await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": pump}, blocking=True)
+            return False
+        if not self._auto_schedule_owns_pump:
+            return True
+        if not pump:
+            return False
+        pump_state = self._is_on(self._pump_state_entity() or pump)
+        if pump_state is None:
+            return False
+        if pump_state is True:
+            await self.hass.services.async_call(
+                "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
+            )
         self._auto_schedule_owns_pump = False
+        return True
 
     async def _async_auto_schedule_tick(self, now: datetime) -> None:
         """Run one smart-filtration reconciliation tick."""
@@ -1097,7 +1233,7 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         )
         if self._shutdown:
             return
-        if should_run and pump_is_on is not True:
+        if should_run and pump_is_on is False:
             self._auto_schedule_owns_pump = True
             try:
                 await self.hass.services.async_call(
@@ -1107,10 +1243,7 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
                 self._auto_schedule_owns_pump = False
                 raise
         elif (not should_run) and self._auto_schedule_owns_pump:
-            await self.hass.services.async_call(
-                "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
-            )
-            self._auto_schedule_owns_pump = False
+            await self._async_scheduler_turn_pump_off_if_owned()
 
         after = (
             self._auto_schedule_day,
@@ -1166,18 +1299,32 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         await self.async_request_refresh()
 
     async def _async_finish_auto_filter(self, _now: datetime | None = None) -> None:
-        """Finish a persisted timed filtration run."""
+        """Finish a persisted timed filtration run, retrying if pump state is unknown."""
         if self._shutdown:
             return
         if self._auto_filter_unsub:
             self._auto_filter_unsub()
             self._auto_filter_unsub = None
+
         pump = self._pump_control_entity()
         owned = self._auto_filter_owns_pump
-        if owned and pump and self._is_on(self._pump_state_entity() or pump) is True:
-            await self.hass.services.async_call(
-                "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
-            )
+        if owned:
+            if not pump:
+                await self._async_persist_state()
+                return
+            pump_state = self._is_on(self._pump_state_entity() or pump)
+            if pump_state is None:
+                # Keep end time and ownership; retry when the entity comes back.
+                self._auto_filter_unsub = async_call_later(
+                    self.hass, 60, self._async_finish_auto_filter
+                )
+                await self._async_persist_state()
+                return
+            if pump_state is True:
+                await self.hass.services.async_call(
+                    "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
+                )
+
         self._auto_filter_start = None
         self._auto_filter_end = None
         self._auto_filter_owns_pump = False
@@ -1218,6 +1365,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
 
         now = dt_util.now()
         pump_is_on = self._is_on(self._pump_state_entity() or pump)
+        if pump_is_on is None:
+            raise ValueError("État de la pompe indisponible, impossible de démarrer la filtration")
         already_owned = self._auto_filter_owns_pump
         self._auto_filter_start = now
         self._auto_filter_end = now + timedelta(hours=hours)
@@ -1248,21 +1397,35 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         await self.async_request_refresh()
 
     async def async_stop_auto_filter(self, turn_off: bool = True) -> None:
-        """Cancel timed filtration and only stop a pump Pool Pilot owns."""
+        """Cancel timed filtration and only stop a pump Pool Pilot owns.
+
+        If the pump state is unavailable, keep ownership/end-time and retry
+        instead of forgetting a pump that may still be running.
+        """
         if self._auto_filter_unsub:
             self._auto_filter_unsub()
             self._auto_filter_unsub = None
+
         pump = self._pump_control_entity()
         owned = self._auto_filter_owns_pump
-        if (
-            turn_off
-            and owned
-            and pump
-            and self._is_on(self._pump_state_entity() or pump) is True
-        ):
-            await self.hass.services.async_call(
-                "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
-            )
+        if turn_off and owned:
+            if not pump:
+                await self._async_persist_state()
+                return
+            pump_state = self._is_on(self._pump_state_entity() or pump)
+            if pump_state is None:
+                if self._auto_filter_end is None or self._auto_filter_end > dt_util.now():
+                    self._auto_filter_end = dt_util.now()
+                self._auto_filter_unsub = async_call_later(
+                    self.hass, 60, self._async_finish_auto_filter
+                )
+                await self._async_persist_state()
+                return
+            if pump_state is True:
+                await self.hass.services.async_call(
+                    "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
+                )
+
         self._auto_filter_start = None
         self._auto_filter_end = None
         self._auto_filter_owns_pump = False

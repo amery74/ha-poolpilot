@@ -22,7 +22,7 @@ Elle centralise les mesures de l’eau, calcule la filtration recommandée, suit
 - Carnet d’entretien et historique des mesures.
 - Test bandelette avec sauvegarde persistante.
 - Pool House : stock produits, seuils, recommandations et suivi des corrections.
-- Notifications Pool Pilot : alertes, stock faible, batterie faible, rappel bandelette, résumé quotidien.
+- Notifications Pool Pilot : alertes, stock faible, rappel bandelette, résumé quotidien.
 - Démarrage sécurisé : l’intégration ne bloque pas Home Assistant si la météo ou une entité externe est indisponible.
 
 ## Captures
@@ -109,13 +109,13 @@ Les valeurs peuvent alimenter les calculs d’équilibre de l’eau et compléte
 
 ## Notifications
 
-Pool Pilot peut envoyer des alertes eau, recommandations produits, suivis de filtration automatique, alertes stock faible, alertes batterie faible, rappels test bandelette et résumés quotidiens.
+Pool Pilot peut envoyer des alertes eau, recommandations produits, suivis de filtration automatique, alertes stock faible, rappels test bandelette et résumés quotidiens.
 
 Les préférences sont sauvegardées côté intégration et restent conservées après redémarrage.
 
 ## Dashboard Pool Pilot intégré
 
-À partir de **v1.5.4**, la carte **Pool Pilot Dashboard** est directement incluse dans l'intégration. Il n'y a plus de second dépôt HACS à installer.
+À partir de **v1.5.5**, la carte **Pool Pilot Dashboard** est directement incluse dans l'intégration. Il n'y a plus de second dépôt HACS à installer.
 
 Après l'installation ou la mise à jour de Pool Pilot et le redémarrage de Home Assistant, la ressource Lovelace est enregistrée automatiquement en mode de ressources **storage**.
 
@@ -130,7 +130,7 @@ La carte conserve l'auto-détection des entités Pool Pilot via les attributs `p
 
 ### Utilisateurs de l'ancien dépôt Dashboard
 
-Si `pool-pilot-dashboard` était déjà installé séparément dans HACS, vous pouvez le désinstaller après être passé à Pool Pilot **v1.5.4**. La carte intégrée utilise le même type `custom:pool-pilot-dashboard-card`, vos tableaux de bord existants restent donc compatibles.
+Si `pool-pilot-dashboard` était déjà installé séparément dans HACS, vous pouvez le désinstaller après être passé à Pool Pilot **v1.5.5**. La carte intégrée utilise le même type `custom:pool-pilot-dashboard-card`, vos tableaux de bord existants restent donc compatibles.
 
 ### Mode Lovelace YAML
 
@@ -138,7 +138,7 @@ Si les ressources Lovelace sont gérées en YAML, ajoutez manuellement la ressou
 
 ```yaml
 resources:
-  - url: /pool_pilot/frontend/pool-pilot-dashboard-card.js?v=1.5.4
+  - url: /pool_pilot/frontend/pool-pilot-dashboard-card.js?v=1.5.5
     type: module
 ```
 
@@ -154,8 +154,8 @@ Les warnings Home Assistant indiquant qu’une intégration personnalisée n’e
 
 ## Versions recommandées
 
-- Pool Pilot : **v1.5.4** ou plus récent pour le Dashboard intégré.
-- Pool Pilot Dashboard : inclus dans Pool Pilot à partir de v1.5.4.
+- Pool Pilot : **v1.5.5** ou plus récent pour le Dashboard intégré.
+- Pool Pilot Dashboard : inclus dans Pool Pilot à partir de v1.5.5.
 - Home Assistant : **2026.3.0** ou plus récent.
 
 ## Licence

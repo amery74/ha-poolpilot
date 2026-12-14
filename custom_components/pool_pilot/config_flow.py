@@ -185,7 +185,7 @@ class PoolPilotOptionsFlow(OptionsFlow):
         current = self._current(key, None)
         if current in (None, ""):
             return vol.Optional(key)
-        return vol.Optional(key, default=current)
+        return vol.Optional(key, description={"suggested_value": current})
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -206,10 +206,35 @@ class PoolPilotOptionsFlow(OptionsFlow):
                 CONF_FILTRATION_PLACEMENT_MODE, CONF_FILTRATION_CENTER_HOUR, CONF_AUTO_START_TIME, CONF_AUTO_END_TIME,
                 CONF_NOTIFICATIONS_ENABLED, CONF_NOTIFY_PERSISTENT, CONF_NOTIFY_MOBILE_SERVICES,
                 CONF_NOTIFY_DAILY_SUMMARY_ENABLED, CONF_NOTIFY_DAILY_SUMMARY_TIME, CONF_NOTIFY_STOCK_LOW_ENABLED,
-                CONF_NOTIFY_BATTERY_LOW_ENABLED, CONF_NOTIFY_STRIP_TEST_DAYS, CONF_NOTIFY_STRIP_TEST_ENABLED, CONF_NOTIFY_FILTRATION_ENABLED, CONF_NOTIFY_RECOMMENDATIONS_ENABLED, CONF_NOTIFY_ALERTS_ENABLED,
+                CONF_NOTIFY_STRIP_TEST_DAYS, CONF_NOTIFY_STRIP_TEST_ENABLED, CONF_NOTIFY_FILTRATION_ENABLED, CONF_NOTIFY_RECOMMENDATIONS_ENABLED, CONF_NOTIFY_ALERTS_ENABLED,
             }
             new_data = dict(self._entry.data)
             new_options = dict(self._entry.options)
+
+            optional_entity_keys = {
+                CONF_PH_ENTITY, CONF_ORP_ENTITY, CONF_FC_ENTITY, CONF_SALT_ENTITY,
+                CONF_PUMP_SWITCH, CONF_PUMP_STATE,
+                CONF_ELECTROLYZER_SWITCH, CONF_ELECTROLYZER_OUTPUT_ENTITY,
+                CONF_ELECTROLYZER_BOOST_ENTITY, CONF_ELECTROLYZER_STATUS_ENTITY,
+            }
+            for key in optional_entity_keys:
+                if key not in user_input:
+                    new_data.pop(key, None)
+
+            requested_filtering_mode = str(
+                user_input.get(
+                    CONF_FILTERING_MODE,
+                    self._current(CONF_FILTERING_MODE, "auto"),
+                )
+            )
+            if requested_filtering_mode == "auto_intelligent":
+                requested_filtering_mode = "auto"
+            coordinator = getattr(self._entry, "runtime_data", None)
+            if coordinator is not None:
+                await coordinator.async_set_auto_schedule_enabled(
+                    requested_filtering_mode == "auto"
+                )
+
             for key, value in user_input.items():
                 if key in data_keys:
                     if value in (None, ""):
@@ -278,7 +303,6 @@ class PoolPilotOptionsFlow(OptionsFlow):
             vol.Required(CONF_NOTIFY_RECOMMENDATIONS_ENABLED, default=self._current(CONF_NOTIFY_RECOMMENDATIONS_ENABLED, DEFAULT_NOTIFY_RECOMMENDATIONS_ENABLED)): BooleanSelector(),
             vol.Required(CONF_NOTIFY_FILTRATION_ENABLED, default=self._current(CONF_NOTIFY_FILTRATION_ENABLED, DEFAULT_NOTIFY_FILTRATION_ENABLED)): BooleanSelector(),
             vol.Required(CONF_NOTIFY_STOCK_LOW_ENABLED, default=self._current(CONF_NOTIFY_STOCK_LOW_ENABLED, DEFAULT_NOTIFY_STOCK_LOW_ENABLED)): BooleanSelector(),
-            vol.Required(CONF_NOTIFY_BATTERY_LOW_ENABLED, default=self._current(CONF_NOTIFY_BATTERY_LOW_ENABLED, DEFAULT_NOTIFY_BATTERY_LOW_ENABLED)): BooleanSelector(),
             vol.Required(CONF_NOTIFY_STRIP_TEST_ENABLED, default=self._current(CONF_NOTIFY_STRIP_TEST_ENABLED, DEFAULT_NOTIFY_STRIP_TEST_ENABLED)): BooleanSelector(),
             vol.Required(CONF_NOTIFY_STRIP_TEST_DAYS, default=self._current(CONF_NOTIFY_STRIP_TEST_DAYS, DEFAULT_NOTIFY_STRIP_TEST_DAYS)): NumberSelector(NumberSelectorConfig(min=1, max=30, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="j")),
         }
