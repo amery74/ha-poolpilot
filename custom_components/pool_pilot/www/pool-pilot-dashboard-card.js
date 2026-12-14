@@ -640,7 +640,10 @@ class PoolPilotDashboardCard extends HTMLElement {
     return `<div class="gauge ph-gauge chlorine-gauge"><svg viewBox="0 0 140 140" class="ph-svg"><path class="ph-track" d="${this._arc(70,70,54,-135,135)}"/><path class="ph-progress" d="${this._arc(70,70,54,-135,end)}"/><circle class="ph-dot" cx="${p.x}" cy="${p.y}" r="10"/><text x="70" y="72" text-anchor="middle" class="disinfection-value">${display}</text><text x="70" y="90" text-anchor="middle" class="gauge-unit">${unit}</text></svg><div class="gauge-value gauge-value-placeholder" aria-hidden="true">&nbsp;</div><div class="gauge-label">${label}</div><div class="pill ${this._qualityClass(status)}">${this._statusIcon(status)}${this._labelState(status)}</div></div>`;
   }
   _smallDevice(label, icon, entity) {
-    return `<div class="device-mini ${!entity ? "disabled" : ""}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span>${entity ? `<button class="mini-power ${this._isOn(entity) ? "on" : ""}" data-action="toggle" data-entity="${entity}"><ha-icon icon="mdi:power"></ha-icon></button>` : `<button class="mini-power"><ha-icon icon="mdi:plus"></ha-icon></button>`}</div>`;
+    const safeLabel = this._esc(label);
+    const safeIcon = this._esc(icon);
+    const safeEntity = this._esc(entity || "");
+    return `<div class="device-mini ${!entity ? "disabled" : ""}"><ha-icon icon="${safeIcon}"></ha-icon><span>${safeLabel}</span>${entity ? `<button class="mini-power ${this._isOn(entity) ? "on" : ""}" data-action="toggle" data-entity="${safeEntity}"><ha-icon icon="mdi:power"></ha-icon></button>` : `<button class="mini-power"><ha-icon icon="mdi:plus"></ha-icon></button>`}</div>`;
   }
   _controlPanel() {
     const c = this.config || {};
@@ -655,19 +658,31 @@ class PoolPilotDashboardCard extends HTMLElement {
         this._state(c.electrolyzer_entity)?.state ||
         "—",
       raw = this._num(c.electrolyzer_output_entity),
-      output = raw === null ? 0 : Math.max(0, Math.min(100, raw));
-    return `<div class="control-device electrolyzer ${advanced ? "advanced" : ""}"><ha-icon icon="mdi:creation-outline"></ha-icon><div><strong>Électrolyseur</strong><span>${advanced ? `${status} · ${Math.round(output)} %` : status}</span></div><div class="control-buttons"><button class="round ${on ? "on" : ""}" data-action="toggle" data-entity="${c.electrolyzer_entity || ""}"><ha-icon icon="mdi:power"></ha-icon></button>${c.electrolyzer_boost_entity ? `<button class="round boost ${this._isOn(c.electrolyzer_boost_entity) ? "on" : ""}" title="Activer le Boost" data-action="toggle" data-entity="${c.electrolyzer_boost_entity}"><ha-icon icon="mdi:rocket-launch-outline"></ha-icon></button>` : ""}</div>${advanced && c.electrolyzer_output_entity ? `<div class="electro-output"><label>Production <b>${Math.round(output)} %</b></label><input type="range" min="0" max="100" step="1" value="${Math.round(output)}" data-electro-output="${c.electrolyzer_output_entity}"></div>` : ""}</div>`;
+      output = raw === null ? 0 : Math.max(0, Math.min(100, raw)),
+      safeStatus = this._esc(status),
+      safeEntity = this._esc(c.electrolyzer_entity || ""),
+      safeBoostEntity = this._esc(c.electrolyzer_boost_entity || ""),
+      safeOutputEntity = this._esc(c.electrolyzer_output_entity || "");
+    return `<div class="control-device electrolyzer ${advanced ? "advanced" : ""}"><ha-icon icon="mdi:creation-outline"></ha-icon><div><strong>Électrolyseur</strong><span>${advanced ? `${safeStatus} · ${Math.round(output)} %` : safeStatus}</span></div><div class="control-buttons"><button class="round ${on ? "on" : ""}" data-action="toggle" data-entity="${safeEntity}"><ha-icon icon="mdi:power"></ha-icon></button>${c.electrolyzer_boost_entity ? `<button class="round boost ${this._isOn(c.electrolyzer_boost_entity) ? "on" : ""}" title="Activer le Boost" data-action="toggle" data-entity="${safeBoostEntity}"><ha-icon icon="mdi:rocket-launch-outline"></ha-icon></button>` : ""}</div>${advanced && c.electrolyzer_output_entity ? `<div class="electro-output"><label>Production <b>${Math.round(output)} %</b></label><input type="range" min="0" max="100" step="1" value="${Math.round(output)}" data-electro-output="${safeOutputEntity}"></div>` : ""}</div>`;
   }
   _coverEntity() {
     return this.config?.cover_entity || "";
   }
   _coverControl() {
-    const e=this._coverEntity(), st=this._state(e), pos=st?.attributes?.current_position;
-    return `<div class="control-device cover-control"><ha-icon icon="mdi:garage-variant"></ha-icon><div><strong>Volet</strong><span>${st?.state || "—"}${pos !== undefined ? ` · ${pos} %` : ""}</span></div><div class="cover-buttons"><button title="Ouvrir" data-cover-action="open" data-entity="${e}"><ha-icon icon="mdi:arrow-up"></ha-icon></button><button title="Arrêter" data-cover-action="stop" data-entity="${e}"><ha-icon icon="mdi:stop"></ha-icon></button><button title="Fermer" data-cover-action="close" data-entity="${e}"><ha-icon icon="mdi:arrow-down"></ha-icon></button></div></div>`;
+    const e = this._coverEntity(),
+      st = this._state(e),
+      pos = st?.attributes?.current_position,
+      safeEntity = this._esc(e),
+      safeState = this._esc(st?.state || "—"),
+      safePosition = pos !== undefined ? this._esc(pos) : "";
+    return `<div class="control-device cover-control"><ha-icon icon="mdi:garage-variant"></ha-icon><div><strong>Volet</strong><span>${safeState}${pos !== undefined ? ` · ${safePosition} %` : ""}</span></div><div class="cover-buttons"><button title="Ouvrir" data-cover-action="open" data-entity="${safeEntity}"><ha-icon icon="mdi:arrow-up"></ha-icon></button><button title="Arrêter" data-cover-action="stop" data-entity="${safeEntity}"><ha-icon icon="mdi:stop"></ha-icon></button><button title="Fermer" data-cover-action="close" data-entity="${safeEntity}"><ha-icon icon="mdi:arrow-down"></ha-icon></button></div></div>`;
   }
   _filterControl() {
     const c = this.config || {};
-    return `<div class="control-device filtration-control"><ha-icon icon="mdi:pool"></ha-icon><div><strong>Filtration</strong><span>${c.filtration_duration_entity ? "Durée recommandée : " + this._format(c.filtration_duration_entity) : "Pompe de filtration"}</span></div><div class="control-buttons two"><button title="Marche/arrêt manuel" class="round ${this._isOn(c.pump_entity) ? "on" : ""}" data-action="toggle" data-entity="${c.pump_entity || ""}"><ha-icon icon="mdi:power"></ha-icon></button><button title="Activer/désactiver filtration automatique Pool Pilot" class="round auto ${this._autoActive() ? "on" : ""}" data-action="auto_schedule" data-entity=""><span class="bolt">ϟ</span><small>A</small></button></div></div>`;
+    const duration = c.filtration_duration_entity
+      ? "Durée recommandée : " + this._format(c.filtration_duration_entity)
+      : "Pompe de filtration";
+    return `<div class="control-device filtration-control"><ha-icon icon="mdi:pool"></ha-icon><div><strong>Filtration</strong><span>${this._esc(duration)}</span></div><div class="control-buttons two"><button title="Marche/arrêt manuel" class="round ${this._isOn(c.pump_entity) ? "on" : ""}" data-action="toggle" data-entity="${this._esc(c.pump_entity || "")}"><ha-icon icon="mdi:power"></ha-icon></button><button title="Activer/désactiver filtration automatique Pool Pilot" class="round auto ${this._autoActive() ? "on" : ""}" data-action="auto_schedule" data-entity=""><span class="bolt">ϟ</span><small>A</small></button></div></div>`;
   }
   _heatpumpControl() {
     const c = this.config || {},
@@ -681,11 +696,13 @@ class PoolPilotDashboardCard extends HTMLElement {
         opt.temperature ??
         this._state(c.heatpump_entity)?.attributes?.temperature ??
         this._value(c.heatpump_temp_entity, "—"),
-      on = !["off", "unavailable", "unknown", ""].includes(mode);
-    return `<div class="control-device heat"><ha-icon icon="mdi:heat-pump-outline"></ha-icon><div><strong>Pompe à chaleur</strong><span>${mode || "off"}</span></div><button class="round ${on ? "on" : ""}" data-action="toggle" data-entity="${c.heatpump_entity || ""}"><ha-icon icon="mdi:power"></ha-icon></button><div class="heat-controls"><button class="mode ${mode === "heat" ? "active" : ""}" data-hvac="heat">Chauffage</button><button class="mode ${mode === "auto" ? "active" : ""}" data-hvac="auto">Auto</button><button class="mode ${mode === "cool" ? "active" : ""}" data-hvac="cool">Refroid.</button><div class="temp"><button data-temp="-0.5">−</button><strong>${target === "—" ? "—°C" : target + "°C"}</strong><button data-temp="0.5">+</button></div></div></div>`;
+      on = !["off", "unavailable", "unknown", ""].includes(mode),
+      safeMode = this._esc(mode || "off"),
+      safeTarget = target === "—" ? "—°C" : this._esc(target) + "°C";
+    return `<div class="control-device heat"><ha-icon icon="mdi:heat-pump-outline"></ha-icon><div><strong>Pompe à chaleur</strong><span>${safeMode}</span></div><button class="round ${on ? "on" : ""}" data-action="toggle" data-entity="${this._esc(c.heatpump_entity || "")}"><ha-icon icon="mdi:power"></ha-icon></button><div class="heat-controls"><button class="mode ${mode === "heat" ? "active" : ""}" data-hvac="heat">Chauffage</button><button class="mode ${mode === "auto" ? "active" : ""}" data-hvac="auto">Auto</button><button class="mode ${mode === "cool" ? "active" : ""}" data-hvac="cool">Refroid.</button><div class="temp"><button data-temp="-0.5">−</button><strong>${safeTarget}</strong><button data-temp="0.5">+</button></div></div></div>`;
   }
   _controlDevice(label, icon, entity, sub) {
-    return `<div class="control-device"><ha-icon icon="${icon}"></ha-icon><div><strong>${label}</strong><span>${sub || "Commande"}</span></div><div class="control-buttons"><button class="round ${this._isOn(entity) ? "on" : ""}" data-action="toggle" data-entity="${entity || ""}"><ha-icon icon="mdi:power"></ha-icon></button></div></div>`;
+    return `<div class="control-device"><ha-icon icon="${this._esc(icon)}"></ha-icon><div><strong>${this._esc(label)}</strong><span>${this._esc(sub || "Commande")}</span></div><div class="control-buttons"><button class="round ${this._isOn(entity) ? "on" : ""}" data-action="toggle" data-entity="${this._esc(entity || "")}"><ha-icon icon="mdi:power"></ha-icon></button></div></div>`;
   }
   _esc(value) {
     return String(value ?? "").replace(
@@ -878,12 +895,12 @@ class PoolPilotDashboardCard extends HTMLElement {
       a.window_label ??
       detail.window_label ??
       (placement === "window"
-        ? `${start} → ${end}`
-        : `Centrée sur ${center} h`);
+        ? `${this._esc(start)} → ${this._esc(end)}`
+        : `Centrée sur ${this._esc(center)} h`);
     const placementRow =
       placement === "window"
-        ? `<div>Plage autorisée<span>${start} → ${end}</span></div>`
-        : `<div>Heure centrale<span>${center} h</span></div>`;
+        ? `<div>Plage autorisée<span>${this._esc(start)} → ${this._esc(end)}</span></div>`
+        : `<div>Heure centrale<span>${this._esc(center)} h</span></div>`;
     const nextRaw =
       a.next_start ||
       a.auto_schedule_next_start ||
@@ -900,7 +917,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       detail.weather_factor ??
       a.weather_factor ??
       this._value(this.config.weather_factor_entity, "—");
-    return `<div class="section-title">Filtration intelligente</div><div class="diag smart-diag"><div>Mode<span>Auto intelligent</span></div><div>État<span>${status}</span></div><div class="cycle-row"><b>Cycle du jour</b><span>${done} h / ${target} h</span>${Number.isFinite(pct) ? `<span class="expert-progress"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></span><small>${Math.round(pct)} % · reste ${remaining} h</small>` : ""}</div><div>Planification<span>${win}</span></div>${placementRow}<div>Prochaine programmation<span>${next}</span></div></div><div class="section-title">Calcul filtration</div><div class="diag smart-diag"><div>Température eau<span>${water} °C</span></div><div>Base<span>${base} h</span></div><div>Météo prévue<span>${forecast} °C</span></div><div>Facteur météo<span>${factor}</span></div></div>`;
+    return `<div class="section-title">Filtration intelligente</div><div class="diag smart-diag"><div>Mode<span>Auto intelligent</span></div><div>État<span>${this._esc(status)}</span></div><div class="cycle-row"><b>Cycle du jour</b><span>${this._esc(done)} h / ${this._esc(target)} h</span>${Number.isFinite(pct) ? `<span class="expert-progress"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></span><small>${Math.round(pct)} % · reste ${this._esc(remaining)} h</small>` : ""}</div><div>Planification<span>${this._esc(win)}</span></div>${placementRow}<div>Prochaine programmation<span>${this._esc(next)}</span></div></div><div class="section-title">Calcul filtration</div><div class="diag smart-diag"><div>Température eau<span>${this._esc(water)} °C</span></div><div>Base<span>${this._esc(base)} h</span></div><div>Météo prévue<span>${this._esc(forecast)} °C</span></div><div>Facteur météo<span>${this._esc(factor)}</span></div></div>`;
   }
   _stripValue(strip, keys, def = "") {
     for (const k of keys) {
@@ -984,7 +1001,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       ]);
     const date = this._stripDate(strip);
     const dateLine = date
-      ? `<div class="strip-last-date">Test effectué le ${date}</div>`
+      ? `<div class="strip-last-date">Test effectué le ${this._esc(date)}</div>`
       : "";
     return `<div class="section-title strip-last-title">Test bandelette — dernier test</div><div class="strip-ranges-card">${dateLine}${this._stripRangeRow("Hardness (TH)", th, "ppm", 0, 500, 150, 300, "hardness", th !== null ? ` (${this._toFrenchDeg(th)} °f)` : ``)}${this._stripRangeRow("Alcalinité (TAC)", tac, "ppm", 0, 240, 80, 160, "alkalinity", tac !== null ? ` (${this._toFrenchDeg(tac)} °f)` : ``)}${this._stripRangeRow("Stabilisant (CYA)", cya, "ppm", 0, 150, 30, 60, "stabilizer")}${this._stripRangeRow("Chlore total", tc, "ppm", 0, 10, 1, 4, "total-chlorine")}${this._stripRangeRow("Chlore libre", fc, "ppm", 0, 10, 1, 3, "free-chlorine")}${this._stripRangeRow("pH", ph, "", 6.2, 8.4, 7.0, 7.6, "ph")}<div class="strip-range-help">Les zones bleues représentent les intervalles de valeurs recommandées.</div></div>`;
   }
@@ -1069,17 +1086,17 @@ class PoolPilotDashboardCard extends HTMLElement {
     const rows = raw.length
       ? raw
           .slice(0, 12)
-          .map(
-            (r) =>
-              `<tr><td>${r.datetime || r.updated_at_local || this._formatDateTime?.(r.updated_at) || "—"}</td><td>${this._historySourceLabel(r.source)}</td><td>${r.ph ?? "—"}</td><td>${r.orp ?? "—"}</td><td>${r.temp ?? r.temperature ?? "—"}</td></tr>`,
-          )
+          .map((r) => {
+            const date = r.datetime || r.updated_at_local || this._formatDateTime?.(r.updated_at) || "—";
+            return `<tr><td>${this._esc(date)}</td><td>${this._esc(this._historySourceLabel(r.source))}</td><td>${this._esc(r.ph ?? "—")}</td><td>${this._esc(r.orp ?? "—")}</td><td>${this._esc(r.temp ?? r.temperature ?? "—")}</td></tr>`;
+          })
           .join("")
       : "<tr><td colspan=5>Aucune donnée brute</td></tr>";
     const v = (k, d = "") => strip[k] ?? d;
     const tacF = this._toFrenchDeg(v("alkalinity", ""));
     const thF = this._toFrenchDeg(v("calcium", ""));
     const inp = (name, val, unit, icon, label, extra = "", cls = "") =>
-      `<div class="strip-row ${cls}"><ha-icon icon="${icon}"></ha-icon><b>${label}</b><input name="${name}" type="number" step="0.01" value="${val ?? ""}"><span>${unit}</span>${extra}</div>`;
+      `<div class="strip-row ${this._esc(cls)}"><ha-icon icon="${this._esc(icon)}"></ha-icon><b>${this._esc(label)}</b><input name="${this._esc(name)}" type="number" step="0.01" value="${this._esc(val ?? "")}"><span>${this._esc(unit)}</span>${extra}</div>`;
     const autoSt = this._fmtSmartStatus(
       this._state(this._smartFiltrationEntity())?.state ||
         this._state(
@@ -1087,9 +1104,8 @@ class PoolPilotDashboardCard extends HTMLElement {
         )?.attributes?.auto_schedule_status ||
         "—",
     );
-    return `<div class="full-sheet expert-sheet"><div class="sheet-top"><button data-panel="menu"><ha-icon icon="mdi:arrow-left"></ha-icon></button><h2>Mode Expert</h2><button data-panel=""><ha-icon icon="mdi:close"></ha-icon></button></div><div class="expert-scroll"><div class="section-title">Données brutes</div><div class="raw-box"><table><thead><tr><th>Date</th><th>Src</th><th>pH</th><th>ORP</th><th>Temp</th></tr></thead><tbody>${rows}</tbody></table></div><div class="section-title">Test bandelette</div><div class="strip-card"><div class="strip-tabs single"><button class="active">Formulaire</button></div><div class="strip-form analyseur_eau-strip">${inp("strip_ph", v("ph", ""), "", "mdi:palette-outline", "pH", `<input name="strip_temperature" type="number" step="0.1" value="${v("temperature", "")}"><span>°C</span>`, "ph-row")}${inp("strip_alkalinity", v("alkalinity", ""), "ppm", "mdi:snowflake", "TAC", `<input name="strip_alkalinity_f" data-convert-from="strip_alkalinity" type="number" step="0.1" value="${tacF}"><span>°f</span>`, "tac-row")}${inp("strip_calcium", v("calcium", ""), "ppm", "mdi:ellipse", "TH", `<input name="strip_calcium_f" data-convert-from="strip_calcium" type="number" step="0.1" value="${thF}"><span>°f</span>`, "th-row")}${inp("strip_cya", v("cya", ""), "ppm", "mdi:link-variant", "Stabilisant")}${inp("strip_free_chlorine", v("free_chlorine", ""), "ppm", "mdi:triangle-outline", "Chlore libre")}${inp("strip_total_chlorine", v("total_chlorine", ""), "ppm", "mdi:triangle", "Chlore total")}<button class="save-strip" data-save-strip="1">Valider</button></div></div>${this._stripRangesPanel(strip)}<div class="section-title">Traitement</div><div class="diag smart-diag"><div>Traitement principal<span><ha-icon icon="${this._treatmentIcon()}"></ha-icon> ${this._treatmentLabel()}</span></div><div>Mesure désinfection<span>${this._resolvedDisinfectionMode()==="orp"?"RedOx / ORP":"Chlore libre"}</span></div></div><div class="section-title">Diagnostic système</div><div class="diag"><div>Pompe<span>${this._state(this.config.pump_entity)?.state || "non configurée"}</span></div><div>Météo<span>${this._state(this.config.weather_entity)?.state || "non configurée"}</span></div><div>Filtration auto<span>${autoSt}</span></div></div>${this._smartFiltrationInfo()}<div class="section-title">Actions Pool Pilot</div><div class="diag"><button class="expert-maintenance ${this._maintenanceActive() ? "active" : ""}" data-maintenance-toggle><span><ha-icon icon="mdi:tools"></ha-icon>Mode Maintenance</span><b>${this._maintenanceActive() ? "Activé" : "Désactivé"}</b></button></div>${this._chlorineLsiPanel()}</div></div>`;
+    return `<div class="full-sheet expert-sheet"><div class="sheet-top"><button data-panel="menu"><ha-icon icon="mdi:arrow-left"></ha-icon></button><h2>Mode Expert</h2><button data-panel=""><ha-icon icon="mdi:close"></ha-icon></button></div><div class="expert-scroll"><div class="section-title">Données brutes</div><div class="raw-box"><table><thead><tr><th>Date</th><th>Src</th><th>pH</th><th>ORP</th><th>Temp</th></tr></thead><tbody>${rows}</tbody></table></div><div class="section-title">Test bandelette</div><div class="strip-card"><div class="strip-tabs single"><button class="active">Formulaire</button></div><div class="strip-form analyseur_eau-strip">${inp("strip_ph", v("ph", ""), "", "mdi:palette-outline", "pH", `<input name="strip_temperature" type="number" step="0.1" value="${this._esc(v("temperature", ""))}"><span>°C</span>`, "ph-row")}${inp("strip_alkalinity", v("alkalinity", ""), "ppm", "mdi:snowflake", "TAC", `<input name="strip_alkalinity_f" data-convert-from="strip_alkalinity" type="number" step="0.1" value="${this._esc(tacF)}"><span>°f</span>`, "tac-row")}${inp("strip_calcium", v("calcium", ""), "ppm", "mdi:ellipse", "TH", `<input name="strip_calcium_f" data-convert-from="strip_calcium" type="number" step="0.1" value="${this._esc(thF)}"><span>°f</span>`, "th-row")}${inp("strip_cya", v("cya", ""), "ppm", "mdi:link-variant", "Stabilisant")}${inp("strip_free_chlorine", v("free_chlorine", ""), "ppm", "mdi:triangle-outline", "Chlore libre")}${inp("strip_total_chlorine", v("total_chlorine", ""), "ppm", "mdi:triangle", "Chlore total")}<button class="save-strip" data-save-strip="1">Valider</button></div></div>${this._stripRangesPanel(strip)}<div class="section-title">Traitement</div><div class="diag smart-diag"><div>Traitement principal<span><ha-icon icon="${this._esc(this._treatmentIcon())}"></ha-icon> ${this._esc(this._treatmentLabel())}</span></div><div>Mesure désinfection<span>${this._resolvedDisinfectionMode()==="orp"?"RedOx / ORP":"Chlore libre"}</span></div></div><div class="section-title">Diagnostic système</div><div class="diag"><div>Pompe<span>${this._esc(this._state(this.config.pump_entity)?.state || "non configurée")}</span></div><div>Météo<span>${this._esc(this._state(this.config.weather_entity)?.state || "non configurée")}</span></div><div>Filtration auto<span>${this._esc(autoSt)}</span></div></div>${this._smartFiltrationInfo()}<div class="section-title">Actions Pool Pilot</div><div class="diag"><button class="expert-maintenance ${this._maintenanceActive() ? "active" : ""}" data-maintenance-toggle><span><ha-icon icon="mdi:tools"></ha-icon>Mode Maintenance</span><b>${this._maintenanceActive() ? "Activé" : "Désactivé"}</b></button></div>${this._chlorineLsiPanel()}</div></div>`;
   }
-
   _chlorineLsiPanel() {
     const a = this._chemistryIntel();
     const mode = a.chlorine_mode_used === "estimated" ? "Estimé ORP" : "Mesuré";
@@ -1104,7 +1120,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       "—";
     const lsi = a.lsi ?? "—";
     const lsiStatus = this._lsiStatusLabel(a.lsi_status);
-    return `<div class="section-title">Intelligence chimique</div><div class="diag smart-diag"><div>Mode chlore<span>${mode}</span></div><div>Source chlore<span>${source}</span></div><div>Chlore libre estimé<span>${fc} ppm</span></div><div>Chlore actif HOCl<span>${hocl} ppm (${pct} %)</span></div><div>Pouvoir désinfectant<span>${power}</span></div><div>Stabilisant utilisé<span>${cya} ppm</span></div><div>LSI<span>${lsi} · ${lsiStatus}</span></div></div>`;
+    return `<div class="section-title">Intelligence chimique</div><div class="diag smart-diag"><div>Mode chlore<span>${this._esc(mode)}</span></div><div>Source chlore<span>${this._esc(source)}</span></div><div>Chlore libre estimé<span>${this._esc(fc)} ppm</span></div><div>Chlore actif HOCl<span>${this._esc(hocl)} ppm (${this._esc(pct)} %)</span></div><div>Pouvoir désinfectant<span>${this._esc(power)}</span></div><div>Stabilisant utilisé<span>${this._esc(cya)} ppm</span></div><div>LSI<span>${this._esc(lsi)} · ${this._esc(lsiStatus)}</span></div></div>`;
   }
   _cfgNum(k, def) {
     const v = this.config?.[k];
@@ -1184,7 +1200,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       )
       .slice(0, 6);
     if (!shown.length) return "";
-    return `<div class="water-alerts">${shown.map((a) => `<span class="water-alert-badge pool-alert-${a.id || ""}" title="${a.title || ""}"><ha-icon icon="${a.icon || "mdi:alert-circle-outline"}"></ha-icon></span>`).join("")}</div>`;
+    return `<div class="water-alerts">${shown.map((a) => `<span class="water-alert-badge pool-alert-${this._esc(a.id || "")}" title="${this._esc(a.title || "")}"><ha-icon icon="${this._esc(a.icon || "mdi:alert-circle-outline")}"></ha-icon></span>`).join("")}</div>`;
   }
   _waterTempAlertBadges() {
     const t = this._waterTempNumber();
@@ -1494,10 +1510,10 @@ class PoolPilotDashboardCard extends HTMLElement {
       : "centered";
   }
   _settingsRow(label, key, unit, step = "0.1") {
-    return `<div class="settings-row"><label>${label}</label><input name="${key}" type="number" step="${step}" value="${this._numValue(key, "")}"><span>${unit || ""}</span></div>`;
+    return `<div class="settings-row"><label>${this._esc(label)}</label><input name="${this._esc(key)}" type="number" step="${this._esc(step)}" value="${this._esc(this._numValue(key, ""))}"><span>${this._esc(unit || "")}</span></div>`;
   }
   _settingsTimeRow(label, key, fallback) {
-    return `<div class="settings-row settings-time-row"><label>${label}</label><input name="${key}" type="time" step="60" value="${this._timeValue(key, fallback)}"><span></span></div>`;
+    return `<div class="settings-row settings-time-row"><label>${this._esc(label)}</label><input name="${this._esc(key)}" type="time" step="60" value="${this._esc(this._timeValue(key, fallback))}"><span></span></div>`;
   }
   _filtrationPlacementSettings() {
     const mode = this._filtrationPlacementMode();
@@ -1566,8 +1582,8 @@ class PoolPilotDashboardCard extends HTMLElement {
     const available = this._notifyAvailableServices();
     const selected = this._notifySelectedServices();
     if (!available.length)
-      return `<input name="notify_mobile_services" type="text" placeholder="notify.mobile_app_iphone, notify.mobile_app_ipad" value="${selected.join(",")}">`;
-    return `<div class="notify-list">${available.map((s) => `<label class="check"><input type="checkbox" name="notify_service" value="${s}" ${selected.includes(s) ? "checked" : ""}>${s}</label>`).join("")}</div>`;
+      return `<input name="notify_mobile_services" type="text" placeholder="notify.mobile_app_iphone, notify.mobile_app_ipad" value="${this._esc(selected.join(","))}">`;
+    return `<div class="notify-list">${available.map((s) => `<label class="check"><input type="checkbox" name="notify_service" value="${this._esc(s)}" ${selected.includes(s) ? "checked" : ""}>${this._esc(s)}</label>`).join("")}</div>`;
   }
   _notifyServicesDefault() {
     const p = this._notificationPrefs();
@@ -1826,7 +1842,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       )
       .join(
         "",
-      )}</div>${this._historyLoading ? '<div class="history-loading"><ha-icon icon="mdi:loading"></ha-icon> Chargement…</div>' : this._historyError ? `<div class="history-error">${this._historyError}</div>` : defs.map((d) => this._historyChart(d)).join("")}</div></div>`;
+      )}</div>${this._historyLoading ? '<div class="history-loading"><ha-icon icon="mdi:loading"></ha-icon> Chargement…</div>' : this._historyError ? `<div class="history-error">${this._esc(this._historyError)}</div>` : defs.map((d) => this._historyChart(d)).join("")}</div></div>`;
   }
 
   _maintenanceEntity() {
@@ -1941,11 +1957,14 @@ class PoolPilotDashboardCard extends HTMLElement {
       ? points
           .map(
             (p) =>
-              `<div class="vig-point"><ha-icon icon="${p.icon || "mdi:eye-outline"}"></ha-icon><div><strong>${p.title || ""}</strong><span>${p.message || ""}</span>${p.value !== undefined && p.value !== null ? `<em>${p.value}</em>` : ""}</div><b>+${p.contribution || 0}%</b></div>`,
+              `<div class="vig-point"><ha-icon icon="${this._esc(p.icon || "mdi:eye-outline")}"></ha-icon><div><strong>${this._esc(p.title || "")}</strong><span>${this._esc(p.message || "")}</span>${p.value !== undefined && p.value !== null ? `<em>${this._esc(p.value)}</em>` : ""}</div><b>+${this._esc(p.contribution || 0)}%</b></div>`,
           )
           .join("")
       : '<div class="vig-empty">Aucun facteur précis remonté pour le moment.</div>';
-    return `<div class="modal-backdrop" data-close="1"><div class="alert-sheet vigilance-sheet"><button class="close" data-close="1"><ha-icon icon="mdi:close"></ha-icon></button><h1>${title}</h1><div class="vig-score"><span>Indice de vigilance</span><strong>${score}%</strong></div><p class="vig-summary">${summary}</p><div class="vig-section"><h3>Pourquoi ?</h3>${rows}</div><div class="vig-section"><h3>Pourquoi ce n’est pas une alerte ?</h3><p>${why}</p></div>${advice.length ? `<div class="vig-section"><h3>Conseils</h3>${advice.map((a) => `<p>✓ ${a}</p>`).join("")}</div>` : ""}<div class="alert-actions"><button data-close="1">Fermer</button><button class="done" data-done="6">J’ai compris <ha-icon icon="mdi:check-circle-outline"></ha-icon></button></div></div></div>`;
+    const adviceHtml = advice.length
+      ? `<div class="vig-section"><h3>Conseils</h3>${advice.map((a) => `<p>✓ ${this._esc(a)}</p>`).join("")}</div>`
+      : "";
+    return `<div class="modal-backdrop" data-close="1"><div class="alert-sheet vigilance-sheet"><button class="close" data-close="1"><ha-icon icon="mdi:close"></ha-icon></button><h1>${this._esc(title)}</h1><div class="vig-score"><span>Indice de vigilance</span><strong>${this._esc(score)}%</strong></div><p class="vig-summary">${this._esc(summary)}</p><div class="vig-section"><h3>Pourquoi ?</h3>${rows}</div><div class="vig-section"><h3>Pourquoi ce n’est pas une alerte ?</h3><p>${this._esc(why)}</p></div>${adviceHtml}<div class="alert-actions"><button data-close="1">Fermer</button><button class="done" data-done="6">J’ai compris <ha-icon icon="mdi:check-circle-outline"></ha-icon></button></div></div></div>`;
   }
   _alertPanel() {
     const c = this.config || {},
@@ -1957,11 +1976,10 @@ class PoolPilotDashboardCard extends HTMLElement {
         alert?.message ||
         "Suivez les conseils ci-dessous pour résoudre le problème.",
       stepHtml = steps
-        .map((s, i) => `<div><b>${i + 1}</b><span>${s}</span></div>`)
+        .map((s, i) => `<div><b>${i + 1}</b><span>${this._esc(s)}</span></div>`)
         .join("");
-    return `<div class="modal-backdrop" data-close="1"><div class="alert-sheet"><button class="close" data-close="1"><ha-icon icon="mdi:close"></ha-icon></button><h1>Alerte en cours</h1><div class="alert-head alert-head-orange"><ha-icon icon="${icon}"></ha-icon><strong>${title} - ${c.title || "Piscine"}</strong><span>${message}</span></div><div class="steps">${stepHtml}</div><div class="alert-actions"><button data-snooze="6">Plus tard</button><button class="done" data-done="24">C’est fait <ha-icon icon="mdi:check-circle-outline"></ha-icon></button></div></div></div>`;
+    return `<div class="modal-backdrop" data-close="1"><div class="alert-sheet"><button class="close" data-close="1"><ha-icon icon="mdi:close"></ha-icon></button><h1>Alerte en cours</h1><div class="alert-head alert-head-orange"><ha-icon icon="${this._esc(icon)}"></ha-icon><strong>${this._esc(title)} - ${this._esc(c.title || "Piscine")}</strong><span>${this._esc(message)}</span></div><div class="steps">${stepHtml}</div><div class="alert-actions"><button data-snooze="6">Plus tard</button><button class="done" data-done="24">C’est fait <ha-icon icon="mdi:check-circle-outline"></ha-icon></button></div></div></div>`;
   }
-
   _weatherIcon(state) {
     const v = this._norm(state);
     if (/sunny|clear|soleil/.test(v)) return "mdi:weather-sunny";
@@ -2176,7 +2194,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       .sort((a, b) => order[a.lvl] - order[b.lvl])
       .map(
         (a) =>
-          `<span class="meteo-alert ${a.lvl}" title="Vigilance ${a.label}"><ha-icon icon="${a.icon}"></ha-icon></span>`,
+          `<span class="meteo-alert ${this._esc(a.lvl)}" title="Vigilance ${this._esc(a.label)}"><ha-icon icon="${this._esc(a.icon)}"></ha-icon></span>`,
       )
       .join("");
   }
@@ -2260,9 +2278,8 @@ class PoolPilotDashboardCard extends HTMLElement {
     const nextIcon = this._weatherIcon(next);
     const alerts = this._weatherAlertBadges();
     const trend = this._airTrend();
-    return `<div class="weather"><div class="air-block"><span>air</span><strong>${air}</strong>${trend ? `<span class="trend-arrow">${trend}</span>` : ""}</div><i></i><div class="meteo-block"><div class="meteo-icons"><ha-icon icon="${currentIcon}"></ha-icon><span class="next">›</span><ha-icon icon="${nextIcon}"></ha-icon></div><span class="uv">UV ${uv}</span>${alerts ? `<div class="meteo-alerts">${alerts}</div>` : ""}</div></div>`;
+    return `<div class="weather"><div class="air-block"><span>air</span><strong>${this._esc(air)}</strong>${trend ? `<span class="trend-arrow">${this._esc(trend)}</span>` : ""}</div><i></i><div class="meteo-block"><div class="meteo-icons"><ha-icon icon="${this._esc(currentIcon)}"></ha-icon><span class="next">›</span><ha-icon icon="${this._esc(nextIcon)}"></ha-icon></div><span class="uv">UV ${this._esc(uv)}</span>${alerts ? `<div class="meteo-alerts">${alerts}</div>` : ""}</div></div>`;
   }
-
   render() {
     if (!this.shadowRoot || !this._hass) return;
     const c = this.config || {},
@@ -2298,7 +2315,7 @@ class PoolPilotDashboardCard extends HTMLElement {
           )
         : "",
     ].join("");
-    this.shadowRoot.innerHTML = `<style>${this.styles()}.maintenance-banner{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;background:#ffb84d;color:#14233b;padding:12px 16px}.maintenance-banner ha-icon{grid-row:1/3}.maintenance-banner span{font-size:12px}.maintenance-toggle.active{background:#ffb84d!important}.cover-buttons{display:flex;gap:6px}.cover-buttons button{border:0;border-radius:50%;width:38px;height:38px}.disinfection-value{font-size:29px!important;font-weight:500}.gauge-unit{font-size:10px!important;font-weight:700}.cycle-row{display:grid!important;grid-template-columns:1fr auto!important;gap:7px 12px;align-items:center}.cycle-row>b{font-weight:400}.cycle-row>span{font-weight:700}.cycle-row .expert-progress{grid-column:1/-1;display:block;height:8px;background:#dfe7ef;border-radius:999px;overflow:hidden;padding:0!important}.cycle-row .expert-progress i{display:block;height:100%;background:#13bfa8;border-radius:999px}.cycle-row small{grid-column:1/-1;text-align:right;color:#64748b;font-size:11px}.expert-maintenance{width:100%;border:0;background:transparent;color:#14233b;padding:10px;display:flex;justify-content:space-between;align-items:center;font:inherit}.expert-maintenance span{display:flex;align-items:center;gap:10px;font-weight:400}.expert-maintenance b{font-weight:700}.expert-maintenance.active,.expert-maintenance.active b{color:#d97706}.pool-logo{pointer-events:none}.taylor-hero{text-align:center;padding:18px}.taylor-hero ha-icon{--mdc-icon-size:72px;color:#0f1b33}.taylor-hero h3{margin:8px 0;font-size:24px}.taylor-hero p{color:#526174;font-size:14px}.taylor-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 22px}.taylor-tile{background:#fff;border-radius:14px;padding:18px;text-align:center;box-shadow:0 8px 24px rgba(15,27,51,.06)}.taylor-tile strong{display:block;font-size:26px;color:#0f1b33}.taylor-tile span{display:block;margin-top:8px;font-size:13px;color:#526174}.taylor-result{background:#fff;border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(15,27,51,.06)}.taylor-result strong{display:block;font-size:20px}.taylor-result span{display:block;margin:8px 0;color:#526174}.taylor-result.good{border-left:6px solid #2bd3b7}.taylor-result.warn{border-left:6px solid #ffb84d}.taylor-result.bad{border-left:6px solid #ff6b6b}.taylor-result.neutral{border-left:6px solid #9aa7b8}.taylor-note{color:#526174;font-size:13px;line-height:1.45;margin:18px 4px 40px}.notify-settings label{display:block;margin:10px 0}.notify-settings input[type=text]{width:100%;box-sizing:border-box;border:1px solid #d9e1ec;border-radius:12px;padding:12px;margin-top:8px}.notify-settings .check{display:flex;gap:10px;align-items:center}.notify-settings .secondary{border:0;border-radius:14px;padding:12px 16px;background:#eef3f8;color:#14233b;font-weight:700;margin-top:8px}.notify-label{font-weight:700;margin:14px 0 8px}.electrolyzer.advanced{grid-template-columns:auto 1fr auto}.electro-output{grid-column:2/4;width:100%;margin-top:10px}.electro-output label{display:flex;justify-content:space-between;font-size:13px;color:#526174}.electro-output input{width:100%;accent-color:#13bfa8}.history-sheet{background:#f4f7fb}.history-scroll{overflow:auto;padding:18px 18px 80px;height:calc(100% - 64px);box-sizing:border-box}.history-periods{display:flex;gap:8px;margin-bottom:16px;position:sticky;top:0;background:#f4f7fb;padding:4px 0 10px;z-index:2}.history-periods button{border:0;border-radius:999px;padding:9px 14px;background:#e5ebf3;font-weight:800}.history-periods button.active{background:#13bfa8;color:#fff}.history-card{background:#fff;border-radius:16px;padding:15px;margin-bottom:14px;box-shadow:0 8px 24px rgba(15,27,51,.06)}.history-head{display:flex;justify-content:space-between;align-items:center}.history-head strong{display:block;font-size:17px}.history-head span{display:block;color:#718096;font-size:12px}.history-head b{font-size:21px}.history-card svg{width:100%;height:210px;margin-top:12px;overflow:visible}.history-card svg line{stroke:#d8e0ea;stroke-width:1}.history-card svg polyline{fill:none;stroke:#13bfa8;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.history-scale{display:flex;justify-content:space-between;color:#718096;font-size:11px}.history-loading,.history-error,.history-empty{padding:28px;text-align:center;background:#fff;border-radius:14px;color:#526174}.history-loading ha-icon{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.notify-list{background:#f7f9fc;border-radius:14px;padding:8px;margin:8px 0 14px}.notify-settings label{display:block;margin:10px 0}.notify-settings input[type=text],.notify-settings input[type=number]{width:100%;box-sizing:border-box;border:1px solid #d9e1ec;border-radius:12px;padding:12px;margin-top:8px}.notify-settings .check{display:flex;gap:10px;align-items:center}.notify-settings .secondary{border:0;border-radius:14px;padding:12px 16px;background:#eef3f8;color:#14233b;font-weight:700;margin-top:8px}.settings-select-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,210px);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e8edf5}.settings-select-row label{font-size:16px;font-weight:800}.settings-select-row select{width:100%;box-sizing:border-box;border:1px solid #d9e1ef;border-radius:14px;padding:10px;font-size:15px;color:#000;background:white}.placement-settings[hidden],[data-placement-centered][hidden],[data-placement-window][hidden]{display:none!important}.settings-time-row input{font-variant-numeric:tabular-nums}@media(max-width:430px){.settings-select-row{grid-template-columns:1fr}.settings-select-row select{font-size:16px}}</style><ha-card class="pool-card ${c.theme || "analyseur_eau"}">${this._maintenanceBanner()}<div class="top"><div class="title">${this._esc(c.title || "Piscine")}</div><div class="tabs"><button class="tab ${this._tab === "analysis" ? "active" : ""}" data-tab="analysis"><ha-icon icon="mdi:water-outline"></ha-icon>Analyse</button><button class="tab ${this._tab === "control" ? "active" : ""}" data-tab="control"><ha-icon icon="mdi:toggle-switch-outline"></ha-icon>Contrôle</button></div>${this._weatherBlock(air, uv)}</div>${this._tab === "analysis" ? `<div class="analysis-equipment">${devices || '<div class="empty-device">Connecter un nouvel équipement</div>'}</div><div class="water-zone"><div class="measure-card"><div class="trophy"><ha-icon icon="mdi:wifi"></ha-icon></div><div><strong>Dernière mesure de l’eau</strong><span>${last}</span></div><button class="measure-trigger ${this._measureFlash ? "ok" : ""}" data-action="measure" data-entity="${c.trigger_measure_entity || ""}"><ha-icon icon="mdi:radar"></ha-icon></button></div><div class="water-main"><span>eau</span><strong>${water}${this._waterTrend() ? ` <span class="water-trend">${this._waterTrend()}</span>` : ""}</strong>${this._poolAlertBadges()}</div><div class="gauges">${this._phGauge(ph)}${this._chlorineGauge()}</div></div>` : this._controlPanel()}${banner.cls === "bottom-snoozed" ? `<div class="bottom-snoozed"><ha-icon icon="${banner.icon}"></ha-icon><span>${banner.text}</span><button data-cancel-snooze="1">Annuler</button></div>` : banner.open ? `<button class="${banner.cls}" data-panel="${banner.panel || "alert"}"><ha-icon icon="${banner.icon}"></ha-icon>${banner.text}</button>` : `<div class="${banner.cls}"><ha-icon icon="${banner.icon}"></ha-icon><span>${banner.text}</span></div>`}<div class="bottom-nav"><button data-panel="menu"><ha-icon icon="mdi:waves"></ha-icon><span>Menu</span></button><button class="fin pool-logo" tabindex="-1" aria-hidden="true"><ha-icon icon="mdi:pool"></ha-icon></button><button data-panel="poolhouse"><ha-icon icon="mdi:bucket-outline"></ha-icon><span>Pool House</span></button></div>${this._panel === "alert" ? this._alertPanel() : ""}${this._panel === "vigilance" ? this._vigilancePanel() : ""}${this._panel === "menu" ? this._menuPanel() : ""}${this._panel === "history" ? this._historyPanel() : ""}${this._panel === "poolhouse" ? this._poolHousePanel() : ""}${this._panel === "addProduct" ? this._addProductPanel() : ""}${this._panel === "expert" ? this._expertPanel() : ""}${this._panel === "maintenance" ? this._journalPanel() : ""}${this._panel === "journal" ? this._journalPanel() : ""}${this._panel === "journalAdd" ? this._journalAddPanel() : ""}${this._panel === "journalCats" ? this._journalCategoriesPanel() : ""}${this._panel === "settings" ? this._settingsPanel() : ""}${this._panel === "taylor" ? this._taylorBalancePanel() : ""}${this._panel === "journalDetail" ? this._journalDetailPanel() : ""}${this._panel === "journalEdit" ? this._journalEditPanel() : ""}</ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${this.styles()}.maintenance-banner{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;background:#ffb84d;color:#14233b;padding:12px 16px}.maintenance-banner ha-icon{grid-row:1/3}.maintenance-banner span{font-size:12px}.maintenance-toggle.active{background:#ffb84d!important}.cover-buttons{display:flex;gap:6px}.cover-buttons button{border:0;border-radius:50%;width:38px;height:38px}.disinfection-value{font-size:29px!important;font-weight:500}.gauge-unit{font-size:10px!important;font-weight:700}.cycle-row{display:grid!important;grid-template-columns:1fr auto!important;gap:7px 12px;align-items:center}.cycle-row>b{font-weight:400}.cycle-row>span{font-weight:700}.cycle-row .expert-progress{grid-column:1/-1;display:block;height:8px;background:#dfe7ef;border-radius:999px;overflow:hidden;padding:0!important}.cycle-row .expert-progress i{display:block;height:100%;background:#13bfa8;border-radius:999px}.cycle-row small{grid-column:1/-1;text-align:right;color:#64748b;font-size:11px}.expert-maintenance{width:100%;border:0;background:transparent;color:#14233b;padding:10px;display:flex;justify-content:space-between;align-items:center;font:inherit}.expert-maintenance span{display:flex;align-items:center;gap:10px;font-weight:400}.expert-maintenance b{font-weight:700}.expert-maintenance.active,.expert-maintenance.active b{color:#d97706}.pool-logo{pointer-events:none}.taylor-hero{text-align:center;padding:18px}.taylor-hero ha-icon{--mdc-icon-size:72px;color:#0f1b33}.taylor-hero h3{margin:8px 0;font-size:24px}.taylor-hero p{color:#526174;font-size:14px}.taylor-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 22px}.taylor-tile{background:#fff;border-radius:14px;padding:18px;text-align:center;box-shadow:0 8px 24px rgba(15,27,51,.06)}.taylor-tile strong{display:block;font-size:26px;color:#0f1b33}.taylor-tile span{display:block;margin-top:8px;font-size:13px;color:#526174}.taylor-result{background:#fff;border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(15,27,51,.06)}.taylor-result strong{display:block;font-size:20px}.taylor-result span{display:block;margin:8px 0;color:#526174}.taylor-result.good{border-left:6px solid #2bd3b7}.taylor-result.warn{border-left:6px solid #ffb84d}.taylor-result.bad{border-left:6px solid #ff6b6b}.taylor-result.neutral{border-left:6px solid #9aa7b8}.taylor-note{color:#526174;font-size:13px;line-height:1.45;margin:18px 4px 40px}.notify-settings label{display:block;margin:10px 0}.notify-settings input[type=text]{width:100%;box-sizing:border-box;border:1px solid #d9e1ec;border-radius:12px;padding:12px;margin-top:8px}.notify-settings .check{display:flex;gap:10px;align-items:center}.notify-settings .secondary{border:0;border-radius:14px;padding:12px 16px;background:#eef3f8;color:#14233b;font-weight:700;margin-top:8px}.notify-label{font-weight:700;margin:14px 0 8px}.electrolyzer.advanced{grid-template-columns:auto 1fr auto}.electro-output{grid-column:2/4;width:100%;margin-top:10px}.electro-output label{display:flex;justify-content:space-between;font-size:13px;color:#526174}.electro-output input{width:100%;accent-color:#13bfa8}.history-sheet{background:#f4f7fb}.history-scroll{overflow:auto;padding:18px 18px 80px;height:calc(100% - 64px);box-sizing:border-box}.history-periods{display:flex;gap:8px;margin-bottom:16px;position:sticky;top:0;background:#f4f7fb;padding:4px 0 10px;z-index:2}.history-periods button{border:0;border-radius:999px;padding:9px 14px;background:#e5ebf3;font-weight:800}.history-periods button.active{background:#13bfa8;color:#fff}.history-card{background:#fff;border-radius:16px;padding:15px;margin-bottom:14px;box-shadow:0 8px 24px rgba(15,27,51,.06)}.history-head{display:flex;justify-content:space-between;align-items:center}.history-head strong{display:block;font-size:17px}.history-head span{display:block;color:#718096;font-size:12px}.history-head b{font-size:21px}.history-card svg{width:100%;height:210px;margin-top:12px;overflow:visible}.history-card svg line{stroke:#d8e0ea;stroke-width:1}.history-card svg polyline{fill:none;stroke:#13bfa8;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.history-scale{display:flex;justify-content:space-between;color:#718096;font-size:11px}.history-loading,.history-error,.history-empty{padding:28px;text-align:center;background:#fff;border-radius:14px;color:#526174}.history-loading ha-icon{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.notify-list{background:#f7f9fc;border-radius:14px;padding:8px;margin:8px 0 14px}.notify-settings label{display:block;margin:10px 0}.notify-settings input[type=text],.notify-settings input[type=number]{width:100%;box-sizing:border-box;border:1px solid #d9e1ec;border-radius:12px;padding:12px;margin-top:8px}.notify-settings .check{display:flex;gap:10px;align-items:center}.notify-settings .secondary{border:0;border-radius:14px;padding:12px 16px;background:#eef3f8;color:#14233b;font-weight:700;margin-top:8px}.settings-select-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,210px);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e8edf5}.settings-select-row label{font-size:16px;font-weight:800}.settings-select-row select{width:100%;box-sizing:border-box;border:1px solid #d9e1ef;border-radius:14px;padding:10px;font-size:15px;color:#000;background:white}.placement-settings[hidden],[data-placement-centered][hidden],[data-placement-window][hidden]{display:none!important}.settings-time-row input{font-variant-numeric:tabular-nums}@media(max-width:430px){.settings-select-row{grid-template-columns:1fr}.settings-select-row select{font-size:16px}}</style><ha-card class="pool-card ${this._esc(c.theme || "analyseur_eau")}">${this._maintenanceBanner()}<div class="top"><div class="title">${this._esc(c.title || "Piscine")}</div><div class="tabs"><button class="tab ${this._tab === "analysis" ? "active" : ""}" data-tab="analysis"><ha-icon icon="mdi:water-outline"></ha-icon>Analyse</button><button class="tab ${this._tab === "control" ? "active" : ""}" data-tab="control"><ha-icon icon="mdi:toggle-switch-outline"></ha-icon>Contrôle</button></div>${this._weatherBlock(air, uv)}</div>${this._tab === "analysis" ? `<div class="analysis-equipment">${devices || '<div class="empty-device">Connecter un nouvel équipement</div>'}</div><div class="water-zone"><div class="measure-card"><div class="trophy"><ha-icon icon="mdi:wifi"></ha-icon></div><div><strong>Dernière mesure de l’eau</strong><span>${this._esc(last)}</span></div><button class="measure-trigger ${this._measureFlash ? "ok" : ""}" data-action="measure" data-entity="${this._esc(c.trigger_measure_entity || "")}"><ha-icon icon="mdi:radar"></ha-icon></button></div><div class="water-main"><span>eau</span><strong>${this._esc(water)}${this._waterTrend() ? ` <span class="water-trend">${this._esc(this._waterTrend())}</span>` : ""}</strong>${this._poolAlertBadges()}</div><div class="gauges">${this._phGauge(ph)}${this._chlorineGauge()}</div></div>` : this._controlPanel()}${banner.cls === "bottom-snoozed" ? `<div class="bottom-snoozed"><ha-icon icon="${this._esc(banner.icon)}"></ha-icon><span>${this._esc(banner.text)}</span><button data-cancel-snooze="1">Annuler</button></div>` : banner.open ? `<button class="${this._esc(banner.cls)}" data-panel="${this._esc(banner.panel || "alert")}"><ha-icon icon="${this._esc(banner.icon)}"></ha-icon>${this._esc(banner.text)}</button>` : `<div class="${this._esc(banner.cls)}"><ha-icon icon="${this._esc(banner.icon)}"></ha-icon><span>${this._esc(banner.text)}</span></div>`}<div class="bottom-nav"><button data-panel="menu"><ha-icon icon="mdi:waves"></ha-icon><span>Menu</span></button><button class="fin pool-logo" tabindex="-1" aria-hidden="true"><ha-icon icon="mdi:pool"></ha-icon></button><button data-panel="poolhouse"><ha-icon icon="mdi:bucket-outline"></ha-icon><span>Pool House</span></button></div>${this._panel === "alert" ? this._alertPanel() : ""}${this._panel === "vigilance" ? this._vigilancePanel() : ""}${this._panel === "menu" ? this._menuPanel() : ""}${this._panel === "history" ? this._historyPanel() : ""}${this._panel === "poolhouse" ? this._poolHousePanel() : ""}${this._panel === "addProduct" ? this._addProductPanel() : ""}${this._panel === "expert" ? this._expertPanel() : ""}${this._panel === "maintenance" ? this._journalPanel() : ""}${this._panel === "journal" ? this._journalPanel() : ""}${this._panel === "journalAdd" ? this._journalAddPanel() : ""}${this._panel === "journalCats" ? this._journalCategoriesPanel() : ""}${this._panel === "settings" ? this._settingsPanel() : ""}${this._panel === "taylor" ? this._taylorBalancePanel() : ""}${this._panel === "journalDetail" ? this._journalDetailPanel() : ""}${this._panel === "journalEdit" ? this._journalEditPanel() : ""}</ha-card>`;
     this._bind();
   }
 
@@ -2359,27 +2376,16 @@ class PoolPilotDashboardCard extends HTMLElement {
 
   _taylorBalancePanel() {
     const a = this._chemistryIntel();
-    const strip = this._state(this.config.strip_test_entity)?.attributes || {};
-    const ph = strip.ph ?? this._value(this.config.ph_entity, "—");
-    const tac = strip.alkalinity ?? strip.tac ?? a.alkalinity ?? "—";
-    const th = strip.calcium ?? strip.th ?? a.calcium_hardness ?? "—";
-    const cya = strip.cya ?? a.cya ?? "—";
-    const temp =
-      strip.temperature ??
-      a.water_temp_c ??
-      this._value(this.config.water_temp_entity, "—");
-    const phs =
-      a.phs ??
-      a.saturation_ph ??
-      this._autoPoolValue(["phs", "ph_s", "saturation_ph"], "—");
-    const minf =
-      a.minf ??
-      a.tds ??
-      a.mineralization ??
-      this._autoPoolValue(
-        ["minf_tds", "minf", "tds", "mineralisation", "mineralization"],
-        "—",
-      );
+    const tac = a.alkalinity ?? this._autoPoolValue(["alkalinity", "tac"], "—");
+    const th = a.calcium ?? this._autoPoolValue(["calcium", "hardness", "th"], "—");
+    const cya = a.cya ?? this._autoPoolValue(["cya", "stabilizer", "stabilisant"], "—");
+    const temp = a.water_temp ?? this._autoPoolValue(["water_temp", "temperature_eau"], "—");
+    const ph = a.ph ?? this._autoPoolValue(["ph"], "—");
+    const phs = a.phs ?? this._autoPoolValue(["phs"], "—");
+    const minf = a.minf_tds ?? a.minf ?? a.tds ?? this._autoPoolValue(
+      ["minf_tds", "minf", "tds", "mineralisation", "mineralization"],
+      "—",
+    );
     const lsi = a.lsi ?? this._autoPoolValue(["lsi"], "—");
     const rawStatus =
       a.lsi_status ||
@@ -2401,10 +2407,9 @@ class PoolPilotDashboardCard extends HTMLElement {
       )?.attributes?.comment ||
       "Calcul effectué par Pool Pilot. Les valeurs affichées ici proviennent de l’intégration.";
     const card = (label, val, unit = "") =>
-      `<div class="taylor-tile"><strong>${this._taylorValue(val, unit)}</strong><span>${label}</span></div>`;
-    return `<div class="full-sheet expert-sheet taylor-sheet"><div class="sheet-top"><button data-panel="menu"><ha-icon icon="mdi:arrow-left"></ha-icon></button><h2>Balance de Taylor</h2><button data-panel=""><ha-icon icon="mdi:close"></ha-icon></button></div><div class="expert-scroll"><div class="taylor-hero"><ha-icon icon="mdi:scale-balance"></ha-icon><h3>Bilan hydrique</h3><p>Analyse de l’équilibre calco-carbonique calculée par Pool Pilot côté intégration.</p></div><div class="taylor-grid">${card("TAC", tac, "ppm")}${card("TH", th, "ppm")}${card("CYA / STAB", cya, "ppm")}${card("Temp", temp, "°C")}${card("pH", ph)}${card("pHs", phs)}${card("MINF / TDS", minf)}${card("LSI", lsi)}</div><div class="section-title">Interprétation</div><div class="taylor-result ${cls}"><strong>${status}</strong><span>LSI : ${this._taylorValue(lsi)}</span><p>${comment}</p></div><div class="section-title">Repères</div><div class="diag smart-diag"><div>LSI négatif<span>eau agressive / corrosive</span></div><div>LSI proche de 0<span>équilibre idéal</span></div><div>LSI positif<span>eau entartrante</span></div></div><p class="taylor-note">Les calculs pHs, LSI et MINF/TDS sont effectués par Pool Pilot. La carte affiche uniquement les résultats.</p></div></div>`;
+      `<div class="taylor-tile"><strong>${this._esc(this._taylorValue(val, unit))}</strong><span>${this._esc(label)}</span></div>`;
+    return `<div class="full-sheet expert-sheet taylor-sheet"><div class="sheet-top"><button data-panel="menu"><ha-icon icon="mdi:arrow-left"></ha-icon></button><h2>Balance de Taylor</h2><button data-panel=""><ha-icon icon="mdi:close"></ha-icon></button></div><div class="expert-scroll"><div class="taylor-hero"><ha-icon icon="mdi:scale-balance"></ha-icon><h3>Bilan hydrique</h3><p>Analyse de l’équilibre calco-carbonique calculée par Pool Pilot côté intégration.</p></div><div class="taylor-grid">${card("TAC", tac, "ppm")}${card("TH", th, "ppm")}${card("CYA / STAB", cya, "ppm")}${card("Temp", temp, "°C")}${card("pH", ph)}${card("pHs", phs)}${card("MINF / TDS", minf)}${card("LSI", lsi)}</div><div class="section-title">Interprétation</div><div class="taylor-result ${this._esc(cls)}"><strong>${this._esc(status)}</strong><span>LSI : ${this._esc(this._taylorValue(lsi))}</span><p>${this._esc(comment)}</p></div><div class="section-title">Repères</div><div class="diag smart-diag"><div>LSI négatif<span>eau agressive / corrosive</span></div><div>LSI proche de 0<span>équilibre idéal</span></div><div>LSI positif<span>eau entartrante</span></div></div><p class="taylor-note">Les calculs pHs, LSI et MINF/TDS sont effectués par Pool Pilot. La carte affiche uniquement les résultats.</p></div></div>`;
   }
-
   _flashMeasureButton() {
     this._measureFlash = true;
     const btn = this.shadowRoot?.querySelector(".measure-trigger");

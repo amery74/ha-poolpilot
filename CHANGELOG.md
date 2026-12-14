@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.3] - 2026-12-14
+
+### Security
+- Completes a broad XSS hardening pass across the bundled Pool Pilot Dashboard.
+- Escapes alert titles, messages, steps, icons and pool names before HTML rendering.
+- Escapes vigilance titles, summaries, reasons, advice and point details.
+- Escapes entity states, attributes, configured labels and entity identifiers in control tiles.
+- Escapes smart-filtration diagnostics, strip-test dates, raw measurement rows, chemistry intelligence and Taylor balance values.
+- Escapes weather, UV, last-measurement, notification and history error values.
+- Keeps trusted helper-generated HTML snippets as markup while escaping only their data values.
+
+### Documentation
+- Fixes README screenshot references so they match the files currently stored in `docs/screenshots/`.
+
+### Validation
+- Adds Dashboard security regression checks for user-controlled values rendered through `innerHTML`.
+
 ## [1.5.2] - 2026-12-11
 
 ### Security
