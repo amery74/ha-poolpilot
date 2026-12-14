@@ -1159,6 +1159,17 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             or self.config_entry.data.get(CONF_PUMP_SWITCH)
         )
 
+    def _controllable_pump_state(self) -> bool | None:
+        """Return pump on/off only when the control entity is available.
+
+        A separate state sensor is useful for truth, but it must never make us
+        issue commands through an unavailable switch/input_boolean.
+        """
+        pump = self._pump_control_entity()
+        if not pump or self._state(pump) in BAD_STATES:
+            return None
+        return self._controllable_pump_state()
+
     async def _async_scheduler_turn_pump_off_if_owned(self) -> bool:
         """Try to stop a smart-scheduler-owned pump.
 
@@ -1172,7 +1183,7 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             return True
         if not pump:
             return False
-        pump_state = self._is_on(self._pump_state_entity() or pump)
+        pump_state = self._controllable_pump_state()
         if pump_state is None:
             return False
         if pump_state is True:
@@ -1210,7 +1221,7 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
 
         target_hours = self._auto_schedule_target_hours()
         done_hours = self._auto_schedule_seconds_today / 3600
-        pump_is_on = self._is_on(self._pump_state_entity() or pump)
+        pump_is_on = self._controllable_pump_state()
 
         if (
             self._auto_schedule_enabled
@@ -1317,7 +1328,7 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             if not pump:
                 await self._async_persist_state()
                 return
-            pump_state = self._is_on(self._pump_state_entity() or pump)
+            pump_state = self._controllable_pump_state()
             if pump_state is None:
                 # Keep end time and ownership; retry when the entity comes back.
                 self._auto_filter_unsub = async_call_later(
@@ -1369,7 +1380,7 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             self._auto_filter_unsub = None
 
         now = dt_util.now()
-        pump_is_on = self._is_on(self._pump_state_entity() or pump)
+        pump_is_on = self._controllable_pump_state()
         if pump_is_on is None:
             raise ValueError("État de la pompe indisponible, impossible de démarrer la filtration")
         already_owned = self._auto_filter_owns_pump
@@ -1417,7 +1428,7 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             if not pump:
                 await self._async_persist_state()
                 return
-            pump_state = self._is_on(self._pump_state_entity() or pump)
+            pump_state = self._controllable_pump_state()
             if pump_state is None:
                 if self._auto_filter_end is None or self._auto_filter_end > dt_util.now():
                     self._auto_filter_end = dt_util.now()

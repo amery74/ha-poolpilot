@@ -151,3 +151,31 @@ def test_measure_flash_only_follows_successful_call() -> None:
     assert "Promise.resolve(this._call(ent, \"press\"))" in block
     assert ".then(() => this._flashMeasureButton())" in block
     assert ".catch(" in block
+
+
+def test_pump_commands_require_available_control_entity() -> None:
+    src = COORDINATOR.read_text(encoding="utf-8")
+    assert "def _controllable_pump_state" in src
+    assert "self._state(pump) in BAD_STATES" in src
+    assert "pump_is_on = self._controllable_pump_state()" in src
+    finish = src[
+        src.index("async def _async_finish_auto_filter"):
+        src.index("async def _async_restore_auto_filter_timer")
+    ]
+    assert "pump_state = self._controllable_pump_state()" in finish
+    assert "if pump_state is None:" in finish
+
+
+def test_unavailable_timed_pump_keeps_ownership_and_end_time() -> None:
+    src = COORDINATOR.read_text(encoding="utf-8")
+    finish = src[
+        src.index("async def _async_finish_auto_filter"):
+        src.index("async def _async_restore_auto_filter_timer")
+    ]
+    unknown = finish[
+        finish.index("if pump_state is None:"):
+        finish.index("if pump_state is True:")
+    ]
+    assert "_auto_filter_end = None" not in unknown
+    assert "_auto_filter_owns_pump = False" not in unknown
+    assert "async_call_later" in unknown

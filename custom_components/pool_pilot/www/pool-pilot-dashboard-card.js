@@ -56,6 +56,7 @@ class PoolPilotDashboardCard extends HTMLElement {
     this._unsubscribeWeatherForecast();
     clearTimeout(this._measureFlashTimer);
     clearTimeout(this._historyRefreshTimer);
+    clearTimeout(this._schemaTimer);
   }
 
   set hass(hass) {
