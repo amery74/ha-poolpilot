@@ -51,6 +51,13 @@ class PoolPilotDashboardCard extends HTMLElement {
     this._panel = this._panel || null;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
+
+  disconnectedCallback() {
+    this._unsubscribeWeatherForecast();
+    clearTimeout(this._measureFlashTimer);
+    clearTimeout(this._historyRefreshTimer);
+  }
+
   set hass(hass) {
     this._hass = hass;
     this._ensureWeatherForecast();
@@ -1431,6 +1438,7 @@ class PoolPilotDashboardCard extends HTMLElement {
     const map = {
       target_ph: [`number.${p}_ph_cible`, `number.${p}_target_ph`],
       target_fc: [`number.${p}_chlore_libre_cible`, `number.${p}_target_fc`],
+      target_orp: [`number.${p}_redox_cible`, `number.${p}_target_orp`],
       filter_coef: [
         `number.${p}_coefficient_de_filtration`,
         `number.${p}_filter_coef`,
@@ -1593,7 +1601,7 @@ class PoolPilotDashboardCard extends HTMLElement {
   }
 
   _settingsPanel() {
-    return `<div class="full-sheet settings-sheet"><div class="sheet-top"><button data-panel="menu"><ha-icon icon="mdi:arrow-left"></ha-icon></button><h2>Paramètres</h2><button data-panel=""><ha-icon icon="mdi:close"></ha-icon></button></div><div class="settings-scroll"><div class="section-title">Filtration</div><div class="settings-card">${this._filtrationPlacementSettings()}${this._settingsRow("Coefficient de filtration", "filter_coef", "", "0.1")}${this._settingsRow("Durée minimale", "min_filter_hours", "h", "0.5")}${this._settingsRow("Durée maximale", "max_filter_hours", "h", "0.5")}</div><div class="section-title">Qualité d’eau</div><div class="settings-card">${this._settingsRow("pH cible", "target_ph", "", "0.1")}${this._resolvedDisinfectionMode()==="orp"?this._settingsRow("RedOx cible", "target_orp", "mV", "1"):this._settingsRow("Chlore libre cible", "target_fc", "ppm", "0.1")}</div><div class="section-title">Alertes</div><div class="settings-card">${this._settingsRow("Eau trop froide", "water_temp_alert_min", "°C", "0.1")}${this._settingsRow("Eau trop chaude", "water_temp_alert_max", "°C", "0.1")}${this._settingsRow("Seuil risque algues", "algae_risk_sensitivity", "%", "1")}</div><div class="section-title">Notifications</div><div class="settings-card notify-settings"><label class="check"><input type="checkbox" name="notify_enabled" ${this._notifyChecked("enabled", false) ? "checked" : ""}>Activer les notifications Pool Pilot</label><label class="check"><input type="checkbox" name="notify_persistent" ${this._notifyChecked("persistent", true) ? "checked" : ""}>Notification persistante Home Assistant</label><div class="notify-label">Téléphones / services notify</div>${this._notifyServicesChoices()}<label class="check"><input type="checkbox" name="notify_alerts_enabled" ${this._notifyChecked("alerts_enabled", true) ? "checked" : ""}>Alertes Pool Pilot</label><label class="check"><input type="checkbox" name="notify_recommendations_enabled" ${this._notifyChecked("recommendations_enabled", true) ? "checked" : ""}>Recommandations produit</label><label class="check"><input type="checkbox" name="notify_filtration_enabled" ${this._notifyChecked("filtration_enabled", false) ? "checked" : ""}>Filtration automatique</label><label class="check"><input type="checkbox" name="notify_stock_low_enabled" ${this._notifyChecked("stock_low_enabled", true) ? "checked" : ""}>Stock faible</label><label class="check"><input type="checkbox" name="notify_battery_low_enabled" ${this._notifyChecked("battery_low_enabled", true) ? "checked" : ""}>Batterie faible</label><label class="check"><input type="checkbox" name="notify_strip_test_enabled" ${this._notifyChecked("strip_test_enabled", false) ? "checked" : ""}>Rappel test bandelette</label><label>Délai rappel bandelette <input name="notify_strip_test_days" type="number" step="1" min="1" max="30" value="${this._esc(this._notifyInput("strip_test_days", 7))}"></label><label class="check"><input type="checkbox" name="notify_daily_summary_enabled" ${this._notifyChecked("daily_summary_enabled", false) ? "checked" : ""}>Résumé quotidien</label><label>Heure résumé <input name="notify_daily_summary_time" type="text" placeholder="09:00" value="${this._esc(this._notifyInput("daily_summary_time", "09:00"))}"></label><button class="secondary" data-test-notification="1">Envoyer une notification de test</button><div class="settings-help">Tout est exécuté par l’intégration Pool Pilot. Aucune automatisation Home Assistant n’est nécessaire.</div></div><div class="settings-actions"><button data-panel="menu">Annuler</button><button class="primary" data-save-settings="1">Valider</button></div><div class="settings-help">Les valeurs sont envoyées à Pool Pilot au clic sur Valider. Les alertes affichées par la carte viennent ensuite de l’intégration.</div></div></div>`;
+    return `<div class="full-sheet settings-sheet"><div class="sheet-top"><button data-panel="menu"><ha-icon icon="mdi:arrow-left"></ha-icon></button><h2>Paramètres</h2><button data-panel=""><ha-icon icon="mdi:close"></ha-icon></button></div><div class="settings-scroll"><div class="section-title">Filtration</div><div class="settings-card">${this._filtrationPlacementSettings()}${this._settingsRow("Coefficient de filtration", "filter_coef", "", "0.1")}${this._settingsRow("Durée minimale", "min_filter_hours", "h", "0.5")}${this._settingsRow("Durée maximale", "max_filter_hours", "h", "0.5")}</div><div class="section-title">Qualité d’eau</div><div class="settings-card">${this._settingsRow("pH cible", "target_ph", "", "0.1")}${this._resolvedDisinfectionMode()==="orp"?this._settingsRow("RedOx cible", "target_orp", "mV", "1"):this._settingsRow("Chlore libre cible", "target_fc", "ppm", "0.1")}</div><div class="section-title">Alertes</div><div class="settings-card">${this._settingsRow("Eau trop froide", "water_temp_alert_min", "°C", "0.1")}${this._settingsRow("Eau trop chaude", "water_temp_alert_max", "°C", "0.1")}${this._settingsRow("Seuil risque algues", "algae_risk_sensitivity", "%", "1")}</div><div class="section-title">Notifications</div><div class="settings-card notify-settings"><label class="check"><input type="checkbox" name="notify_enabled" ${this._notifyChecked("enabled", false) ? "checked" : ""}>Activer les notifications Pool Pilot</label><label class="check"><input type="checkbox" name="notify_persistent" ${this._notifyChecked("persistent", true) ? "checked" : ""}>Notification persistante Home Assistant</label><div class="notify-label">Téléphones / services notify</div>${this._notifyServicesChoices()}<label class="check"><input type="checkbox" name="notify_alerts_enabled" ${this._notifyChecked("alerts_enabled", true) ? "checked" : ""}>Alertes Pool Pilot</label><label class="check"><input type="checkbox" name="notify_recommendations_enabled" ${this._notifyChecked("recommendations_enabled", true) ? "checked" : ""}>Recommandations produit</label><label class="check"><input type="checkbox" name="notify_filtration_enabled" ${this._notifyChecked("filtration_enabled", false) ? "checked" : ""}>Filtration automatique</label><label class="check"><input type="checkbox" name="notify_stock_low_enabled" ${this._notifyChecked("stock_low_enabled", true) ? "checked" : ""}>Stock faible</label><label class="check"><input type="checkbox" name="notify_strip_test_enabled" ${this._notifyChecked("strip_test_enabled", false) ? "checked" : ""}>Rappel test bandelette</label><label>Délai rappel bandelette <input name="notify_strip_test_days" type="number" step="1" min="1" max="30" value="${this._esc(this._notifyInput("strip_test_days", 7))}"></label><label class="check"><input type="checkbox" name="notify_daily_summary_enabled" ${this._notifyChecked("daily_summary_enabled", false) ? "checked" : ""}>Résumé quotidien</label><label>Heure résumé <input name="notify_daily_summary_time" type="text" placeholder="09:00" value="${this._esc(this._notifyInput("daily_summary_time", "09:00"))}"></label><button class="secondary" data-test-notification="1">Envoyer une notification de test</button><div class="settings-help">Tout est exécuté par l’intégration Pool Pilot. Aucune automatisation Home Assistant n’est nécessaire.</div></div><div class="settings-actions"><button data-panel="menu">Annuler</button><button class="primary" data-save-settings="1">Valider</button></div><div class="settings-help">Les valeurs sont envoyées à Pool Pilot au clic sur Valider. Les alertes affichées par la carte viennent ensuite de l’intégration.</div></div></div>`;
   }
   _saveSettings() {
     const fields = [
@@ -1602,6 +1610,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       "max_filter_hours",
       "target_ph",
       "target_fc",
+      "target_orp",
       "water_temp_alert_min",
       "water_temp_alert_max",
       "algae_risk_sensitivity",
@@ -1697,9 +1706,6 @@ class PoolPilotDashboardCard extends HTMLElement {
       )?.checked,
       stock_low_enabled: !!this.shadowRoot.querySelector(
         '[name="notify_stock_low_enabled"]',
-      )?.checked,
-      battery_low_enabled: !!this.shadowRoot.querySelector(
-        '[name="notify_battery_low_enabled"]',
       )?.checked,
       strip_test_enabled: !!this.shadowRoot.querySelector(
         '[name="notify_strip_test_enabled"]',
@@ -2029,64 +2035,82 @@ class PoolPilotDashboardCard extends HTMLElement {
     }
     return "";
   }
+  _unsubscribeWeatherForecast() {
+    this._weatherForecastGeneration =
+      (this._weatherForecastGeneration || 0) + 1;
+    const unsub = this._weatherForecastUnsub;
+    this._weatherForecastUnsub = null;
+    this._weatherForecastEntity = null;
+    this._weatherForecastType = null;
+    if (typeof unsub === "function") {
+      try {
+        Promise.resolve(unsub()).catch(() => {});
+      } catch (err) {}
+    }
+  }
+
   _ensureWeatherForecast() {
-    const e = this.config?.weather_entity;
-    if (!e || !this._hass || this._forecastLoading === e) return;
-    const fromAttr = this._forecastFromAttributes();
-    if (fromAttr) {
-      this._weatherNextState = fromAttr;
+    const entity = this.config?.weather_entity;
+    if (!entity || !this._hass?.connection) {
+      this._unsubscribeWeatherForecast();
       return;
     }
-    this._forecastLoading = e;
-    const loadWs = async (type) => {
-      try {
-        const r = await this._hass.callWS({
-          type: "weather/forecast",
-          entity_id: e,
-          forecast_type: type,
-        });
-        return this._pickForecastCondition(r, e);
-      } catch (err) {}
-      try {
-        const r = await this._hass.callWS({
-          type: "weather/get_forecasts",
-          entity_ids: [e],
-          forecast_type: type,
-        });
-        return this._pickForecastCondition(r, e);
-      } catch (err) {}
-      try {
-        const r = await this._hass.callWS({
-          type: "weather/get_forecasts",
-          entity_id: e,
-          forecast_type: type,
-        });
-        return this._pickForecastCondition(r, e);
-      } catch (err) {}
-      try {
-        const r = await this._hass.callWS({
-          type: "execute_script",
-          sequence: [
-            {
-              service: "weather.get_forecasts",
-              target: { entity_id: e },
-              data: { type: type },
-              response_variable: "forecast",
-            },
-          ],
-        });
-        return this._pickForecastCondition(r?.forecast || r, e);
-      } catch (err) {}
-      return "";
+    if (this._weatherForecastEntity === entity) return;
+
+    this._unsubscribeWeatherForecast();
+    this._weatherForecastEntity = entity;
+    const generation = this._weatherForecastGeneration || 0;
+
+    const onForecast = (event) => {
+      if (
+        generation !== this._weatherForecastGeneration ||
+        entity !== this._weatherForecastEntity
+      )
+        return;
+      const next = this._pickForecastCondition(event, entity);
+      if (next) {
+        this._weatherNextState = next;
+        if (!this._panel) this._safeRender();
+      }
     };
-    Promise.resolve().then(async () => {
-      const next = (await loadWs("hourly")) || (await loadWs("daily"));
-      this._weatherNextState = next || this._state(e)?.state || "";
-      this._weatherForecastTried = true;
-      if (!this._panel) this.render();
-      this._forecastLoading = null;
-    });
+
+    const subscribe = async (forecastType) => {
+      const unsubscribe = await this._hass.connection.subscribeMessage(
+        onForecast,
+        {
+          type: "weather/subscribe_forecast",
+          entity_id: entity,
+          forecast_type: forecastType,
+        },
+      );
+      if (
+        generation !== this._weatherForecastGeneration ||
+        entity !== this._weatherForecastEntity
+      ) {
+        try {
+          await unsubscribe();
+        } catch (err) {}
+        return false;
+      }
+      this._weatherForecastUnsub = unsubscribe;
+      this._weatherForecastType = forecastType;
+      return true;
+    };
+
+    Promise.resolve()
+      .then(() => subscribe("hourly"))
+      .catch(() => subscribe("daily"))
+      .catch((err) => {
+        if (
+          generation === this._weatherForecastGeneration &&
+          entity === this._weatherForecastEntity
+        ) {
+          console.warn("Pool Pilot weather forecast subscription failed", err);
+          this._weatherNextState = this._forecastFromAttributes() || "";
+        }
+      });
   }
+
   _weatherForecastState() {
     return this._forecastFromAttributes() || this._weatherNextState || "";
   }
@@ -2534,6 +2558,10 @@ class PoolPilotDashboardCard extends HTMLElement {
           e.stopPropagation();
           this._editingProduct = null;
           const nextPanel = b.dataset.panel || null;
+          if (nextPanel === "journalAdd" && this._panel === "journal") {
+            this._selectedJournalId = null;
+            this._pendingJournalCat = null;
+          }
           if (nextPanel === "expert" && this._panel !== "expert") {
             this._panelScroll = 0;
             try {
@@ -2607,6 +2635,8 @@ class PoolPilotDashboardCard extends HTMLElement {
           this._hass
             .callService("pool_pilot", "remove_journal_entry", { entry_id: id })
             .then(() => {
+              this._selectedJournalId = null;
+              this._pendingJournalCat = null;
               this._panel = "journal";
               setTimeout(() => this.render(), 500);
             })
