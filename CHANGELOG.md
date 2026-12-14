@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.6] - 2026-12-14
+
+- Restores automatic and timed pump control by reading the configured state sensor and falling back to the control switch when the sensor is unavailable.
+- Shows the active scheduler mode in both the integration options and the filtration mode entity. Saving unrelated options no longer changes the scheduler state.
+- Adds behavioral regression tests for pump control, scheduler reconciliation and filtration mode changes.
+
 ## [1.5.5] - 2026-12-14
 
 ### Reliability and controls

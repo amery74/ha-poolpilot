@@ -11,6 +11,7 @@ from homeassistant.helpers.selector import (
     EntitySelector, EntitySelectorConfig, BooleanSelector,
 )
 from .const import *
+from .coordinator import effective_filtering_mode
 
 TREATMENT_TYPE_OPTIONS = [
     {"value": POOL_TYPE_CHLORINE, "label": "Chlore"},
@@ -174,11 +175,10 @@ class PoolPilotOptionsFlow(OptionsFlow):
 
     def __init__(self, config_entry: ConfigEntry) -> None:
         self._entry = config_entry
+        self._shown_filtering_mode = effective_filtering_mode(config_entry)
 
     def _current(self, key: str, default: Any = None) -> Any:
         value = self._entry.options.get(key, self._entry.data.get(key, default))
-        if key == CONF_FILTERING_MODE and value == "auto_intelligent":
-            return "auto"
         return default if value is None else value
 
     def _optional_entity(self, key: str) -> Any:
@@ -200,7 +200,7 @@ class PoolPilotOptionsFlow(OptionsFlow):
                 CONF_ELECTROLYZER_BOOST_ENTITY, CONF_ELECTROLYZER_STATUS_ENTITY,
             }
             option_keys = {
-                CONF_TARGET_PH, CONF_TARGET_FC, CONF_TARGET_ORP, CONF_FILTERING_MODE,
+                CONF_TARGET_PH, CONF_TARGET_FC, CONF_TARGET_ORP,
                 CONF_FILTER_COEF, CONF_MIN_FILTER_HOURS, CONF_MAX_FILTER_HOURS,
                 CONF_FREE_CHLORINE_MODE, CONF_DISINFECTION_MODE, CONF_ELECTROLYZER_TYPE,
                 CONF_FILTRATION_PLACEMENT_MODE, CONF_FILTRATION_CENTER_HOUR, CONF_AUTO_START_TIME, CONF_AUTO_END_TIME,
@@ -221,31 +221,24 @@ class PoolPilotOptionsFlow(OptionsFlow):
                 if key not in user_input:
                     new_data.pop(key, None)
 
-            requested_filtering_mode = str(
-                user_input.get(
-                    CONF_FILTERING_MODE,
-                    self._current(CONF_FILTERING_MODE, "auto"),
-                )
-            )
-            if requested_filtering_mode == "auto_intelligent":
-                requested_filtering_mode = "auto"
+            requested_mode = user_input.get(CONF_FILTERING_MODE, self._shown_filtering_mode)
+            if requested_mode == "auto_intelligent":
+                requested_mode = "auto"
 
             pump_control_removed = (
-                CONF_PUMP_SWITCH not in user_input
-                and self._current(CONF_PUMP_SWITCH, None) not in (None, "")
+                user_input.get(CONF_PUMP_SWITCH) in (None, "")
+                and self._current(CONF_PUMP_SWITCH) not in (None, "")
             )
             if pump_control_removed:
-                requested_filtering_mode = "off"
-                user_input[CONF_FILTERING_MODE] = "off"
-                new_options[CONF_FILTERING_MODE] = "off"
+                requested_mode = "off"
 
-            coordinator = getattr(self._entry, "runtime_data", None)
-            if coordinator is not None:
-                await coordinator.async_set_auto_schedule_enabled(
-                    requested_filtering_mode == "auto"
-                )
-                if pump_control_removed:
-                    await coordinator.async_stop_auto_filter(turn_off=True)
+            if pump_control_removed or requested_mode != self._shown_filtering_mode:
+                new_options[CONF_FILTERING_MODE] = requested_mode
+                coordinator = getattr(self._entry, "runtime_data", None)
+                if coordinator is not None:
+                    await coordinator.async_set_auto_schedule_enabled(requested_mode == "auto")
+                    if pump_control_removed:
+                        await coordinator.async_stop_auto_filter(turn_off=True)
 
             for key, value in user_input.items():
                 if key in data_keys:
@@ -262,6 +255,7 @@ class PoolPilotOptionsFlow(OptionsFlow):
             )
             return self.async_create_entry(title="", data=new_options)
 
+        self._shown_filtering_mode = effective_filtering_mode(self._entry)
         sensor = EntitySelector(EntitySelectorConfig(domain="sensor"))
         switch = EntitySelector(EntitySelectorConfig(domain=["switch", "input_boolean"]))
         pump_state = EntitySelector(EntitySelectorConfig(domain=["binary_sensor", "switch", "input_boolean"]))
@@ -298,7 +292,7 @@ class PoolPilotOptionsFlow(OptionsFlow):
             } if current_measurement_mode == MEASUREMENT_MODE_ORP else {
                 vol.Required(CONF_TARGET_FC, default=self._current(CONF_TARGET_FC, DEFAULT_TARGET_FC)): NumberSelector(NumberSelectorConfig(min=0.5, max=10, step=0.1, mode=NumberSelectorMode.SLIDER, unit_of_measurement="ppm")),
             }),
-            vol.Required(CONF_FILTERING_MODE, default=self._current(CONF_FILTERING_MODE, "auto")): SelectSelector(SelectSelectorConfig(options=FILTERING_MODE_OPTIONS, mode=SelectSelectorMode.DROPDOWN)),
+            vol.Required(CONF_FILTERING_MODE, default=self._shown_filtering_mode): SelectSelector(SelectSelectorConfig(options=FILTERING_MODE_OPTIONS, mode=SelectSelectorMode.DROPDOWN)),
             vol.Required(CONF_FILTRATION_PLACEMENT_MODE, default=self._current(CONF_FILTRATION_PLACEMENT_MODE, DEFAULT_FILTRATION_PLACEMENT_MODE)): SelectSelector(SelectSelectorConfig(options=FILTRATION_PLACEMENT_OPTIONS, mode=SelectSelectorMode.DROPDOWN)),
             vol.Required(CONF_FILTRATION_CENTER_HOUR, default=self._current(CONF_FILTRATION_CENTER_HOUR, DEFAULT_FILTRATION_CENTER_HOUR)): NumberSelector(NumberSelectorConfig(min=0, max=23.5, step=0.5, mode=NumberSelectorMode.BOX, unit_of_measurement="h")),
             vol.Required(CONF_AUTO_START_TIME, default=self._current(CONF_AUTO_START_TIME, DEFAULT_AUTO_START_TIME)): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),

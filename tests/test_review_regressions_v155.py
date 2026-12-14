@@ -148,16 +148,19 @@ def test_promised_notifications_are_implemented_or_removed() -> None:
 def test_pump_control_removal_forces_scheduler_off_before_config_change() -> None:
     src = FLOW.read_text(encoding="utf-8")
     assert "pump_control_removed = (" in src
-    assert 'user_input[CONF_FILTERING_MODE] = "off"' in src
+    assert 'requested_mode = "off"' in src
     stop_idx = src.index("await coordinator.async_stop_auto_filter(turn_off=True)")
     update_idx = src.index("self.hass.config_entries.async_update_entry(")
     assert stop_idx < update_idx
 
 
-def test_v155_versions_match() -> None:
-    const = CONST.read_text(encoding="utf-8")
-    assert 'VERSION: Final = "1.5.5"' in const
-    manifest = (ROOT / "custom_components" / "pool_pilot" / "manifest.json").read_text(
-        encoding="utf-8"
+def test_manifest_and_runtime_versions_match() -> None:
+    import json
+    from runpy import run_path
+
+    manifest = json.loads(
+        (ROOT / "custom_components" / "pool_pilot" / "manifest.json").read_text(
+            encoding="utf-8"
+        )
     )
-    assert '"version": "1.5.5"' in manifest
+    assert manifest["version"] == run_path(str(CONST))["VERSION"]

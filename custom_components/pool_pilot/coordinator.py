@@ -17,6 +17,15 @@ from .const import *
 _LOGGER = logging.getLogger(__name__)
 BAD_STATES = {STATE_UNKNOWN, STATE_UNAVAILABLE, None, ""}
 
+def effective_filtering_mode(entry: ConfigEntry) -> str:
+    """Return the active mode, falling back to the saved inactive mode."""
+    coordinator = getattr(entry, "runtime_data", None)
+    if coordinator is not None and coordinator._auto_schedule_enabled:
+        return "auto"
+    saved_mode = entry.options.get(CONF_FILTERING_MODE, entry.data.get(CONF_FILTERING_MODE))
+    return "manual" if saved_mode == "manual" else "off"
+
+
 PRODUCT_CATEGORY_ALIASES = {
     "chlorine": "chlorine_slow",
     "chlore": "chlorine_slow",
@@ -1168,7 +1177,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         pump = self._pump_control_entity()
         if not pump or self._state(pump) in BAD_STATES:
             return None
-        return self._controllable_pump_state()
+        state = self._is_on(self._pump_state_entity())
+        return state if state is not None else self._is_on(pump)
 
     async def _async_scheduler_turn_pump_off_if_owned(self) -> bool:
         """Try to stop a smart-scheduler-owned pump.

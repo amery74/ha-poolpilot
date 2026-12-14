@@ -13,7 +13,7 @@ from .const import (
     FILTERING_MODES,
     FILTRATION_PLACEMENT_MODES,
 )
-from .coordinator import PoolPilotCoordinator
+from .coordinator import PoolPilotCoordinator, effective_filtering_mode
 from .entity import PoolPilotEntity
 
 
@@ -55,17 +55,12 @@ class PoolPilotFilteringModeSelect(PoolPilotEntity, SelectEntity):
 
     @property
     def current_option(self) -> str:
-        return self._normalized_mode(
-            self._entry.options.get(
-                CONF_FILTERING_MODE,
-                self._entry.data.get(CONF_FILTERING_MODE, "auto"),
-            )
-        )
+        return effective_filtering_mode(self._entry)
 
     async def async_select_option(self, option: str) -> None:
         option = self._normalized_mode(option)
-        if option not in FILTERING_MODES:
-            option = "auto"
+        if option == self.current_option:
+            return
 
         # Apply scheduler state first. Updating the config entry reloads the
         # integration, so doing this in the opposite order can leave the old
