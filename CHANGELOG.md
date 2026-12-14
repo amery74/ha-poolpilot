@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.4] - 2026-12-14
+
+### Scheduler reliability
+- Cancels the delayed startup callback when the config entry unloads, preventing stale coordinators from continuing to control the pump after reloads.
+- Adds explicit shutdown guards to delayed refreshes, scheduler ticks and state callbacks.
+- Persists smart-scheduler pump ownership across reloads and Home Assistant restarts.
+- Persists timed-filtration start/end timestamps and pump ownership and restores the stop timer after reload/restart.
+- Timed filtration now only stops a pump that Pool Pilot actually started.
+- Smart-filtration cycle accounting keeps overnight windows such as 22:00 → 06:00 attached to one cycle across midnight.
+- Scheduler runtime and ownership state are persisted as they change.
+
+### Dashboard fixes
+- Restores TAC, TH, CYA and water-temperature values in the Taylor balance panel using the Pool Pilot LSI sensor, with strip-test fallbacks.
+- Fixes the measure button by reading its configured entity before handling the action.
+
+### Validation
+- Adds scheduler lifecycle/persistence regression coverage and Dashboard regression checks for Taylor values and the measure action.
+
 ## [1.5.3] - 2026-12-14
 
 ### Security

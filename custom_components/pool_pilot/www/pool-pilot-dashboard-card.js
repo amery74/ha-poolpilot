@@ -2376,18 +2376,48 @@ class PoolPilotDashboardCard extends HTMLElement {
 
   _taylorBalancePanel() {
     const a = this._chemistryIntel();
-    const tac = a.alkalinity ?? this._autoPoolValue(["alkalinity", "tac"], "—");
-    const th = a.calcium ?? this._autoPoolValue(["calcium", "hardness", "th"], "—");
-    const cya = a.cya ?? this._autoPoolValue(["cya", "stabilizer", "stabilisant"], "—");
-    const temp = a.water_temp ?? this._autoPoolValue(["water_temp", "temperature_eau"], "—");
-    const ph = a.ph ?? this._autoPoolValue(["ph"], "—");
-    const phs = a.phs ?? this._autoPoolValue(["phs"], "—");
-    const minf = a.minf_tds ?? a.minf ?? a.tds ?? this._autoPoolValue(
+    const lsiEntity = this._autoPoolEntity(["lsi"]);
+    const lsiState = this._state(lsiEntity || "");
+    const lsiAttrs = lsiState?.attributes || {};
+    const stripAttrs =
+      this._state(this.config.strip_test_entity)?.attributes || {};
+    const tac =
+      lsiAttrs.alkalinity ??
+      stripAttrs.alkalinity ??
+      a.alkalinity ??
+      "—";
+    const th =
+      lsiAttrs.calcium ??
+      stripAttrs.calcium ??
+      a.calcium ??
+      "—";
+    const cya =
+      lsiAttrs.cya ??
+      stripAttrs.cya ??
+      a.cya ??
+      "—";
+    const temp =
+      lsiAttrs.temperature ??
+      stripAttrs.temperature ??
+      a.water_temp_c ??
+      a.water_temp ??
+      this._value(this.config.water_temp_entity, "—");
+    const ph =
+      lsiAttrs.ph ??
+      a.ph ??
+      this._value(this.config.ph_entity, "—");
+    const phs =
+      lsiAttrs.phs ??
+      a.phs ??
+      this._autoPoolValue(["phs"], "—");
+    const minf = lsiAttrs.minf ?? a.minf_tds ?? a.minf ?? a.tds ?? this._autoPoolValue(
       ["minf_tds", "minf", "tds", "mineralisation", "mineralization"],
       "—",
     );
-    const lsi = a.lsi ?? this._autoPoolValue(["lsi"], "—");
+    const lsi = lsiState?.state ?? a.lsi ?? this._autoPoolValue(["lsi"], "—");
     const rawStatus =
+      lsiAttrs.status ||
+      lsiAttrs.taylor_status ||
       a.lsi_status ||
       a.taylor_status ||
       this._autoPoolState(
@@ -2397,6 +2427,8 @@ class PoolPilotDashboardCard extends HTMLElement {
     const status = this._lsiStatusLabel(rawStatus);
     const cls = this._taylorClass(rawStatus);
     const comment =
+      lsiAttrs.taylor_comment ||
+      lsiAttrs.comment ||
       a.taylor_comment ||
       this._state(
         this._autoPoolEntity([
@@ -2667,6 +2699,7 @@ class PoolPilotDashboardCard extends HTMLElement {
         (b.onclick = (e) => {
           e.stopPropagation();
           const action = b.dataset.action || "toggle";
+          const ent = b.dataset.entity || "";
           if (action === "measure") {
             this._flashMeasureButton();
             if (ent) this._call(ent, "press");
@@ -2677,7 +2710,6 @@ class PoolPilotDashboardCard extends HTMLElement {
             const next = !active;
             localStorage.setItem(this._key("auto_active"), next ? "on" : "off");
             b.classList.toggle("on", next);
-            const ent = b.dataset.entity || "";
             let p;
             if (!ent) {
               p = this._hass.callService(
@@ -2728,7 +2760,6 @@ class PoolPilotDashboardCard extends HTMLElement {
               });
             return;
           }
-          const ent = b.dataset.entity;
           if (ent && ent === this.config.heatpump_entity) {
             const n = !this._isOn(ent);
             this._setOpt(ent, { state: n ? "auto" : "off" }, 20000);
