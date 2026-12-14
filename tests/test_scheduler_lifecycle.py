@@ -118,3 +118,36 @@ def test_background_callbacks_are_shutdown_guarded() -> None:
         src.index("def _low_stock_recommendations")
     ]
     assert "if self._shutdown:" in daily
+
+
+def test_scheduler_marks_ownership_before_turn_on_await() -> None:
+    src = COORDINATOR.read_text(encoding="utf-8")
+    tick = src[
+        src.index("async def _async_auto_schedule_tick"):
+        src.index("@property\n    def maintenance_mode")
+    ]
+    own = tick.index("self._auto_schedule_owns_pump = True")
+    call = tick.index('"homeassistant", "turn_on"')
+    assert own < call
+
+
+def test_timed_run_persists_before_pump_turn_on() -> None:
+    src = COORDINATOR.read_text(encoding="utf-8")
+    block = src[
+        src.index("async def async_start_auto_filter"):
+        src.index("async def async_stop_auto_filter")
+    ]
+    persist = block.index("await self._async_persist_state()")
+    call = block.index('"homeassistant", "turn_on"')
+    assert persist < call
+
+
+def test_measure_flash_only_follows_successful_call() -> None:
+    src = CARD.read_text(encoding="utf-8")
+    block = src[
+        src.index('if (action === "measure")'):
+        src.index('if (action === "auto_schedule")')
+    ]
+    assert "Promise.resolve(this._call(ent, \"press\"))" in block
+    assert ".then(() => this._flashMeasureButton())" in block
+    assert ".catch(" in block

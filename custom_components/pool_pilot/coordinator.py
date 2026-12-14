@@ -422,6 +422,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         await self._send_notification("Test Pool Pilot", "Les notifications Pool Pilot sont correctement configurées.", tag="test", force=True)
 
     async def _send_notification(self, title: str, message: str, tag: str = "pool_pilot", force: bool = False) -> None:
+        if self._shutdown:
+            return
         if not force and not self.option(CONF_NOTIFICATIONS_ENABLED, DEFAULT_NOTIFICATIONS_ENABLED):
             return
         if self.option(CONF_NOTIFY_PERSISTENT, DEFAULT_NOTIFY_PERSISTENT):
@@ -441,6 +443,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
                 _LOGGER.exception("Unable to send Pool Pilot mobile notification to %s", service)
 
     def _setup_daily_summary_timer(self) -> None:
+        if self._shutdown:
+            return
         if self._daily_summary_unsub:
             self._daily_summary_unsub()
             self._daily_summary_unsub = None
@@ -1094,10 +1098,14 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         if self._shutdown:
             return
         if should_run and pump_is_on is not True:
-            await self.hass.services.async_call(
-                "homeassistant", "turn_on", {"entity_id": pump}, blocking=True
-            )
             self._auto_schedule_owns_pump = True
+            try:
+                await self.hass.services.async_call(
+                    "homeassistant", "turn_on", {"entity_id": pump}, blocking=True
+                )
+            except Exception:
+                self._auto_schedule_owns_pump = False
+                raise
         elif (not should_run) and self._auto_schedule_owns_pump:
             await self.hass.services.async_call(
                 "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
@@ -1166,13 +1174,13 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             self._auto_filter_unsub = None
         pump = self._pump_control_entity()
         owned = self._auto_filter_owns_pump
-        self._auto_filter_start = None
-        self._auto_filter_end = None
-        self._auto_filter_owns_pump = False
         if owned and pump and self._is_on(self._pump_state_entity() or pump) is True:
             await self.hass.services.async_call(
                 "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
             )
+        self._auto_filter_start = None
+        self._auto_filter_end = None
+        self._auto_filter_owns_pump = False
         await self._async_persist_state()
         await self.async_request_refresh()
 
@@ -1211,18 +1219,30 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         now = dt_util.now()
         pump_is_on = self._is_on(self._pump_state_entity() or pump)
         already_owned = self._auto_filter_owns_pump
-        if pump_is_on is not True:
-            await self.hass.services.async_call(
-                "homeassistant", "turn_on", {"entity_id": pump}, blocking=True
-            )
-            self._auto_filter_owns_pump = True
-        else:
-            self._auto_filter_owns_pump = already_owned
-
         self._auto_filter_start = now
         self._auto_filter_end = now + timedelta(hours=hours)
+        self._auto_filter_owns_pump = already_owned or pump_is_on is not True
+        await self._async_persist_state()
+
+        if pump_is_on is not True:
+            try:
+                await self.hass.services.async_call(
+                    "homeassistant", "turn_on", {"entity_id": pump}, blocking=True
+                )
+            except Exception:
+                self._auto_filter_start = None
+                self._auto_filter_end = None
+                self._auto_filter_owns_pump = False
+                await self._async_persist_state()
+                raise
+
+        if self._shutdown:
+            return
+        remaining = max(
+            0.0, (self._auto_filter_end - dt_util.now()).total_seconds()
+        )
         self._auto_filter_unsub = async_call_later(
-            self.hass, hours * 3600, self._async_finish_auto_filter
+            self.hass, remaining, self._async_finish_auto_filter
         )
         await self._async_persist_state()
         await self.async_request_refresh()
@@ -1234,9 +1254,6 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             self._auto_filter_unsub = None
         pump = self._pump_control_entity()
         owned = self._auto_filter_owns_pump
-        self._auto_filter_start = None
-        self._auto_filter_end = None
-        self._auto_filter_owns_pump = False
         if (
             turn_off
             and owned
@@ -1246,6 +1263,9 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             await self.hass.services.async_call(
                 "homeassistant", "turn_off", {"entity_id": pump}, blocking=True
             )
+        self._auto_filter_start = None
+        self._auto_filter_end = None
+        self._auto_filter_owns_pump = False
         await self._async_persist_state()
         await self.async_request_refresh()
 
@@ -1268,6 +1288,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         filtration target. The smart filtration must be based on the daily max
         forecast so the recommended duration stays stable during the day.
         """
+        if self._shutdown:
+            return
         entity_id = self.config_entry.data.get(CONF_WEATHER_ENTITY)
         today = dt_util.now().date().isoformat()
         if self._forecast_daily_max_date == today and self._forecast_daily_max_c is not None:
@@ -1367,6 +1389,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
             self._forecast_daily_source = "weather.attributes.forecast"
 
     async def _sync_automatic_journal(self, data: PoolPilotData) -> None:
+        if self._shutdown:
+            return
         active_keys: set[str] = set()
         for alert in data.pool_alerts:
             key = str(alert.get("id") or alert.get("title") or alert.get("message") or "alert")
@@ -1382,6 +1406,8 @@ class PoolPilotCoordinator(DataUpdateCoordinator[PoolPilotData]):
         await self.async_save_products()
 
     async def _async_update_data(self) -> PoolPilotData:
+        if self._shutdown:
+            return self.data or PoolPilotData(last_updated=dt_util.now())
         try:
             await self._async_refresh_forecast_daily_max()
         except Exception:

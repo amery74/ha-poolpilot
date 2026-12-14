@@ -2701,8 +2701,12 @@ class PoolPilotDashboardCard extends HTMLElement {
           const action = b.dataset.action || "toggle";
           const ent = b.dataset.entity || "";
           if (action === "measure") {
-            this._flashMeasureButton();
-            if (ent) this._call(ent, "press");
+            if (!ent) return;
+            Promise.resolve(this._call(ent, "press"))
+              .then(() => this._flashMeasureButton())
+              .catch((err) =>
+                console.error("Pool Pilot measure action failed", err),
+              );
             return;
           }
           if (action === "auto_schedule") {
