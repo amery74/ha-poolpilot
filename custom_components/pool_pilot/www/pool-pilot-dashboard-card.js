@@ -637,7 +637,7 @@ class PoolPilotDashboardCard extends HTMLElement {
       label = isChl ? "Chlore libre" : "RedOx / ORP",
       display = raw === null ? "—" : isChl ? raw.toFixed(1).replace(".", ",") : Math.round(raw),
       unit = isChl ? "ppm" : "mV";
-    return `<div class="gauge ph-gauge chlorine-gauge"><svg viewBox="0 0 140 140" class="ph-svg"><path class="ph-track" d="${this._arc(70,70,54,-135,135)}"/><path class="ph-progress" d="${this._arc(70,70,54,-135,end)}"/><circle class="ph-dot" cx="${p.x}" cy="${p.y}" r="10"/><text x="70" y="72" text-anchor="middle" class="disinfection-value">${this._esc(display)}</text><text x="70" y="90" text-anchor="middle" class="gauge-unit">${this._esc(unit)}</text></svg><div class="gauge-value gauge-value-placeholder" aria-hidden="true">&nbsp;</div><div class="gauge-label">${this._esc(label)}</div><div class="pill ${this._qualityClass(status)}">${this._statusIcon(status)}${this._labelState(status)}</div></div>`;
+    return `<div class="gauge ph-gauge chlorine-gauge"><svg viewBox="0 0 140 140" class="ph-svg"><path class="ph-track" d="${this._arc(70,70,54,-135,135)}"/><path class="ph-progress" d="${this._arc(70,70,54,-135,end)}"/><circle class="ph-dot" cx="${p.x}" cy="${p.y}" r="10"/><text x="70" y="72" text-anchor="middle" class="disinfection-value">${this._esc(display)}</text><text x="70" y="90" text-anchor="middle" class="gauge-unit">${this._esc(unit)}</text></svg><div class="gauge-value gauge-value-placeholder" aria-hidden="true">&nbsp;</div><div class="gauge-label">${this._esc(label)}</div><div class="pill ${this._esc(this._qualityClass(status))}">${this._statusIcon(status)}${this._esc(this._labelState(status))}</div></div>`;
   }
   _smallDevice(label, icon, entity) {
     const safeLabel = this._esc(label);
