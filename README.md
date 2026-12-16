@@ -35,28 +35,27 @@ Elle centralise les mesures de l’eau, calcule la filtration recommandée, suit
 |---|---|---|
 | <img src="docs/screenshots/dashboard-strip-test-form.jpg" width="260"> | <img src="docs/screenshots/dashboard-notifications.jpg" width="260"> | <img src="docs/screenshots/integration-sensors-overview.jpg" width="260"> |
 
-## Installation via HACS
+<!-- ha-marketplace:exclude-start -->
 
-1. Ouvrir **HACS**.
-2. Rechercher **Pool Pilot** dans le catalogue.
-3. Ouvrir **Pool Pilot** puis choisir **Télécharger** / **Installer**.
-4. Redémarrer Home Assistant.
-5. Aller dans **Paramètres → Appareils et services → Ajouter une intégration**.
-6. Rechercher **Pool Pilot**.
+## Installation
 
-### Installation via dépôt personnalisé
+### Home Assistant 2026.11 ou plus récent
 
-Si Pool Pilot n'est pas encore visible dans votre catalogue HACS, ou pour tester une version avant son référencement :
+[![Ouvrir Pool Pilot dans le Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=amery74&repository=ha-poolpilot&category=integration)
 
-1. Ouvrir **HACS → Dépôts personnalisés**.
-2. Ajouter :
+1. Ouvrez **Paramètres → Marketplace** et recherchez **Pool Pilot**.
+2. Ouvrez sa fiche, puis cliquez sur **Installer**. Redémarrez Home Assistant si le Marketplace le demande.
+3. Allez dans **Paramètres → Appareils et services → Ajouter une intégration**, puis sélectionnez **Pool Pilot**.
 
-```text
-https://github.com/amery74/ha-poolpilot
-```
+### Home Assistant 2026.3 à 2026.10
 
-3. Choisir le type **Intégration**.
-4. Installer **Pool Pilot** puis redémarrer Home Assistant.
+1. Recherchez **Pool Pilot** dans le catalogue **HACS**, puis téléchargez l’intégration.
+2. Redémarrez Home Assistant.
+3. Allez dans **Paramètres → Appareils et services → Ajouter une intégration**, puis sélectionnez **Pool Pilot**.
+
+Le [guide pas à pas](https://www.pool-pilot.app/installation) détaille la configuration du bassin et l’ajout de la carte.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
@@ -115,11 +114,9 @@ Les préférences sont sauvegardées côté intégration et restent conservées 
 
 ## Dashboard Pool Pilot intégré
 
-À partir de **v1.5.5**, la carte **Pool Pilot Dashboard** est directement incluse dans l'intégration. Il n'y a plus de second dépôt HACS à installer.
+La carte **Pool Pilot Dashboard** est fournie avec l’intégration. Home Assistant enregistre automatiquement sa ressource quand les ressources Lovelace sont gérées en mode **storage**.
 
-Après l'installation ou la mise à jour de Pool Pilot et le redémarrage de Home Assistant, la ressource Lovelace est enregistrée automatiquement en mode de ressources **storage**.
-
-Ajoutez ensuite une carte à votre tableau de bord avec :
+Dans votre tableau de bord, passez en mode édition, cliquez sur **Ajouter une carte**, puis sélectionnez **Pool Pilot Dashboard** et choisissez votre piscine. Vous pouvez aussi ajouter la carte en YAML :
 
 ```yaml
 type: custom:pool-pilot-dashboard-card
@@ -130,7 +127,7 @@ La carte conserve l'auto-détection des entités Pool Pilot via les attributs `p
 
 ### Utilisateurs de l'ancien dépôt Dashboard
 
-Si `pool-pilot-dashboard` était déjà installé séparément dans HACS, vous pouvez le désinstaller après être passé à Pool Pilot **v1.5.5**. La carte intégrée utilise le même type `custom:pool-pilot-dashboard-card`, vos tableaux de bord existants restent donc compatibles.
+Si `pool-pilot-dashboard` était déjà installé séparément dans HACS, vous pouvez le désinstaller après avoir vérifié que la ressource fournie par l’intégration est chargée. La carte intégrée utilise le même type `custom:pool-pilot-dashboard-card`, vos tableaux de bord existants restent donc compatibles.
 
 ### Mode Lovelace YAML
 
@@ -138,24 +135,23 @@ Si les ressources Lovelace sont gérées en YAML, ajoutez manuellement la ressou
 
 ```yaml
 resources:
-  - url: /pool_pilot/frontend/pool-pilot-dashboard-card.js?v=1.5.5
+  - url: /pool_pilot/frontend/pool-pilot-dashboard-card.js
     type: module
 ```
 
 ## Dépannage
 
-Après une mise à jour : redémarrer Home Assistant, vider le cache de l’application si l’ancienne carte reste affichée, puis vérifier les logs avec :
+Après une mise à jour, redémarrez Home Assistant si le Marketplace le demande ou si vous avez utilisé HACS. Actualisez le navigateur si l’ancienne carte reste affichée. Pour consulter les journaux :
 
 ```bash
 ha core logs -n 100
 ```
 
-Les warnings Home Assistant indiquant qu’une intégration personnalisée n’est pas testée sont normaux pour une intégration installée via HACS.
+Les warnings Home Assistant indiquant qu’une intégration personnalisée n’est pas testée sont normaux pour une intégration communautaire.
 
 ## Versions recommandées
 
-- Pool Pilot : **v1.5.5** ou plus récent pour le Dashboard intégré.
-- Pool Pilot Dashboard : inclus dans Pool Pilot à partir de v1.5.5.
+- Pool Pilot : **v1.5.6** ou plus récent.
 - Home Assistant : **2026.3.0** ou plus récent.
 
 ## Licence
